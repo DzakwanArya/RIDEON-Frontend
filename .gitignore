@@ -1,4 +1,4 @@
-# Miscellaneous
+# File sementara dan log
 *.class
 *.log
 *.pyc
@@ -12,37 +12,56 @@
 .swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
+# Konfigurasi IntelliJ dan Android Studio
 *.iml
 *.ipr
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
+# Konfigurasi VS Code (opsional)
 #.vscode/
 
-# Flutter/Dart/Pub related
+# Cache Flutter, Dart, dan Pub
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
+
+# Hasil build dan pengujian
 /build/
 /coverage/
 
-# Symbolication related
+# File symbolication
 app.*.symbols
 
-# Obfuscation related
+# File obfuscation
 app.*.map.json
 
-# Android Studio will place build artifacts here
+# Hasil build Android
 /android/app/debug
 /android/app/profile
 /android/app/release
 
-# Widget Preview related
+# Konfigurasi Android lokal
+/android/local.properties
+
+# Cache Widget Preview
 .widget_preview/
+
+# Konfigurasi environment
+.env
+.env.*
+!.env.example
+
+# Android signing credentials
+**/key.properties
+*.jks
+*.keystore
+
+# Konfigurasi environment lokal
+/config/*.json
+
+# Mengizinkan template konfigurasi
+!/config/*.example.json
