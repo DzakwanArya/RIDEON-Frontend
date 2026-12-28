@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/routes/app_routes.dart';
+import '../../core/theme/app_colors.dart';
 
 class PlaceholderPage extends StatelessWidget {
   final String title;
@@ -11,6 +12,12 @@ class PlaceholderPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    // Menyesuaikan warna ikon dengan tema aktif
+    final iconColor = isDark ? AppColors.primaryLight : AppColors.primaryDark;
+
     return Scaffold(
       appBar: AppBar(title: Text(title), centerTitle: true),
 
@@ -21,13 +28,9 @@ class PlaceholderPage extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 80,
-                color: Theme.of(context).colorScheme.primary,
-              ),
+              Icon(icon, size: 80, color: iconColor),
               const SizedBox(height: 24),
-              Text(title, style: Theme.of(context).textTheme.headlineMedium),
+              Text(title, style: theme.textTheme.headlineMedium),
               const SizedBox(height: 12),
               const Text(
                 'Halaman sedang dalam pengembangan',
