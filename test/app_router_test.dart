@@ -51,7 +51,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Income'), findsWidgets);
+    expect(find.text('Income Tracker'), findsWidgets);
     expect(find.text('Halaman sedang dalam pengembangan'), findsOneWidget);
   });
 

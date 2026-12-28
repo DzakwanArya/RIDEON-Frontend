@@ -3,8 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'core/routes/app_router.dart';
+import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 
+/// Widget utama aplikasi RIDEON.
 class RideonApp extends StatefulWidget {
   const RideonApp({super.key});
 
@@ -24,6 +26,7 @@ class _RideonAppState extends State<RideonApp> {
 
   @override
   Widget build(BuildContext context) {
+    // Mengambil preferensi tema pengguna
     final themeProvider = context.watch<ThemeProvider>();
 
     return MaterialApp.router(
@@ -33,23 +36,9 @@ class _RideonAppState extends State<RideonApp> {
       // Konfigurasi routing aplikasi
       routerConfig: _router,
 
-      // Konfigurasi light mode
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF22C55E),
-          brightness: Brightness.light,
-        ),
-      ),
-
-      // Konfigurasi dark mode
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF22C55E),
-          brightness: Brightness.dark,
-        ),
-      ),
+      // Menggunakan Design System RIDEON
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
 
       // Mengikuti preferensi tema pengguna
       themeMode: themeProvider.themeMode,

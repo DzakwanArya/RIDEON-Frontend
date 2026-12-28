@@ -1,20 +1,39 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../config/env_config.dart';
+import '../../dev/design_system/pages/design_system_page.dart';
 import '../../features/dashboard/pages/dashboard_page.dart';
 import '../../shared/widgets/error_page.dart';
 import '../../shared/widgets/placeholder_page.dart';
+
 import 'app_routes.dart';
 
+/// Konfigurasi routing aplikasi RIDEON.
 class AppRouter {
   AppRouter._();
 
-  // Membuat konfigurasi router aplikasi
+  // Membatasi development tools pada debug mode
+  // Memeriksa izin akses development tools
+  static bool canEnableDevelopmentTools({
+    required bool isDebug,
+    required bool isDevelopment,
+  }) {
+    return isDebug && isDevelopment;
+  }
+
+  // Mengambil kondisi environment aplikasi saat ini
+  static bool get enableDevelopmentTools => canEnableDevelopmentTools(
+    isDebug: kDebugMode,
+    isDevelopment: EnvConfig.isDevelopment,
+  );
+
   static GoRouter createRouter({String initialLocation = AppRoutes.dashboard}) {
     return GoRouter(
       initialLocation: initialLocation,
 
-      // Menangani route yang tidak ditemukan
+      // Menampilkan halaman ketika route tidak ditemukan
       errorBuilder: (context, state) => const ErrorPage(),
 
       routes: [
@@ -60,7 +79,7 @@ class AppRouter {
           path: AppRoutes.income,
           name: AppRoutes.incomeName,
           builder: (context, state) => const PlaceholderPage(
-            title: 'Income',
+            title: 'Income Tracker',
             icon: Icons.trending_up_rounded,
           ),
         ),
@@ -68,7 +87,7 @@ class AppRouter {
           path: AppRoutes.expense,
           name: AppRoutes.expenseName,
           builder: (context, state) => const PlaceholderPage(
-            title: 'Expense',
+            title: 'Expense Tracker',
             icon: Icons.trending_down_rounded,
           ),
         ),
@@ -112,6 +131,14 @@ class AppRouter {
             icon: Icons.settings_outlined,
           ),
         ),
+
+        // Route khusus development dan debug mode
+        if (enableDevelopmentTools)
+          GoRoute(
+            path: AppRoutes.designSystem,
+            name: AppRoutes.designSystemName,
+            builder: (context, state) => const DesignSystemPage(),
+          ),
       ],
     );
   }

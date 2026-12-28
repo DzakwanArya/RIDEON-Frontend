@@ -2,14 +2,42 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/routes/app_router.dart';
 import '../../../core/routes/app_routes.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_provider.dart';
+import '../../../shared/widgets/app_card.dart';
 
+/// Dashboard sementara untuk pengujian navigasi.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
+  // Membuat menu navigasi
+  Widget _buildRouteTile(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required String routeName,
+    String? subtitle,
+  }) {
+    final theme = Theme.of(context);
+
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        leading: Icon(icon, color: theme.colorScheme.primary),
+        title: Text(title),
+        subtitle: subtitle != null ? Text(subtitle) : null,
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => context.pushNamed(routeName),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final themeProvider = context.watch<ThemeProvider>();
 
     return Scaffold(
@@ -17,7 +45,7 @@ class DashboardPage extends StatelessWidget {
         title: const Text('RIDEON'),
         centerTitle: true,
         actions: [
-          // Pengaturan tema aplikasi
+          // Mengubah tema aplikasi
           PopupMenuButton<ThemeMode>(
             icon: const Icon(Icons.brightness_6_outlined),
             initialValue: themeProvider.themeMode,
@@ -36,45 +64,52 @@ class DashboardPage extends StatelessWidget {
         ],
       ),
 
-      // Halaman pengujian navigasi
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: AppSpacing.pageInsets,
         children: [
+          // Identitas aplikasi
           Icon(
             Icons.two_wheeler_rounded,
             size: 72,
-            color: Theme.of(context).colorScheme.primary,
+            color: theme.colorScheme.primary,
           ),
-          const SizedBox(height: 12),
+
+          AppSpacing.verticalLG,
+
           Text(
             'RIDEON',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineLarge,
+            style: theme.textTheme.headlineLarge,
           ),
-          const SizedBox(height: 8),
-          const Text('Ride Smart, Earn More', textAlign: TextAlign.center),
-          const SizedBox(height: 16),
-          const Center(
-            child: Chip(
-              avatar: Icon(Icons.check_circle_outline),
-              label: Text('Routing & Navigation Ready'),
-            ),
-          ),
-          const SizedBox(height: 24),
 
-          // Daftar navigasi fitur utama
-          Text('Main Routes', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
+          AppSpacing.verticalSM,
+
+          Text(
+            'Ride Smart, Earn More',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium,
+          ),
+
+          AppSpacing.verticalLG,
+
+          const Center(child: Chip(label: Text('Routing & Navigation Ready'))),
+
+          AppSpacing.verticalXL,
+
+          // Menu utama aplikasi
+          Text('Main Routes', style: theme.textTheme.titleLarge),
+
+          AppSpacing.verticalMD,
 
           _buildRouteTile(
             context,
-            title: 'Income',
+            title: 'Income Tracker',
             icon: Icons.trending_up_rounded,
             routeName: AppRoutes.incomeName,
           ),
           _buildRouteTile(
             context,
-            title: 'Expense',
+            title: 'Expense Tracker',
             icon: Icons.trending_down_rounded,
             routeName: AppRoutes.expenseName,
           ),
@@ -109,11 +144,12 @@ class DashboardPage extends StatelessWidget {
             routeName: AppRoutes.settingsName,
           ),
 
-          const SizedBox(height: 24),
+          AppSpacing.verticalXL,
 
-          // Daftar navigasi halaman publik
-          Text('Public Routes', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 12),
+          // Menu public routes
+          Text('Public Routes', style: theme.textTheme.titleLarge),
+
+          AppSpacing.verticalMD,
 
           _buildRouteTile(
             context,
@@ -140,9 +176,33 @@ class DashboardPage extends StatelessWidget {
             routeName: AppRoutes.registerName,
           ),
 
-          const SizedBox(height: 24),
+          // Menu khusus development
+          if (AppRouter.enableDevelopmentTools) ...[
+            AppSpacing.verticalXL,
 
-          // Menguji penanganan route tidak valid
+            Text('Development Tools', style: theme.textTheme.titleLarge),
+
+            AppSpacing.verticalXS,
+
+            Text(
+              'Khusus pengembangan aplikasi RIDEON.',
+              style: theme.textTheme.bodySmall,
+            ),
+
+            AppSpacing.verticalMD,
+
+            _buildRouteTile(
+              context,
+              title: 'Design System Preview',
+              subtitle: 'Design tokens & UI components',
+              icon: Icons.palette_outlined,
+              routeName: AppRoutes.designSystemName,
+            ),
+          ],
+
+          AppSpacing.verticalXL,
+
+          // Pengujian halaman error
           OutlinedButton.icon(
             onPressed: () {
               context.push('/invalid-route');
@@ -150,27 +210,9 @@ class DashboardPage extends StatelessWidget {
             icon: const Icon(Icons.error_outline),
             label: const Text('Test Error Page'),
           ),
-        ],
-      ),
-    );
-  }
 
-  // Komponen reusable untuk navigasi halaman
-  Widget _buildRouteTile(
-    BuildContext context, {
-    required String title,
-    required IconData icon,
-    required String routeName,
-  }) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-        title: Text(title),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () {
-          context.pushNamed(routeName);
-        },
+          AppSpacing.verticalXL,
+        ],
       ),
     );
   }

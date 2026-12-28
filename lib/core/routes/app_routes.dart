@@ -1,13 +1,14 @@
+/// Konstanta path dan nama route aplikasi.
 class AppRoutes {
   AppRoutes._();
 
-  // Public route paths
+  // Public routes
   static const String splash = '/';
   static const String onboarding = '/onboarding';
   static const String login = '/login';
   static const String register = '/register';
 
-  // Main route paths
+  // Main routes
   static const String dashboard = '/dashboard';
   static const String income = '/income';
   static const String expense = '/expense';
@@ -16,6 +17,9 @@ class AppRoutes {
   static const String reports = '/reports';
   static const String profile = '/profile';
   static const String settings = '/settings';
+
+  // Development routes
+  static const String designSystem = '/dev/design-system';
 
   // Public route names
   static const String splashName = 'splash';
@@ -32,4 +36,7 @@ class AppRoutes {
   static const String reportsName = 'reports';
   static const String profileName = 'profile';
   static const String settingsName = 'settings';
+
+  // Development route names
+  static const String designSystemName = 'designSystem';
 }
