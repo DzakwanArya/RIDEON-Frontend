@@ -1,14 +1,29 @@
-import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
+import '../../../core/network/api_exception.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../dto/profile_dto.dart';
 import '../models/profile_model.dart';
-import '../repositories/profile_repository.dart';
+import '../repositories/profile_api_repository.dart';
 
+/// Pengelola profil pengguna melalui backend.
 class ProfileProvider extends ChangeNotifier {
-  final ProfileRepository _repository;
+  final ProfileApiRepository _repository;
+  final AuthProvider _authProvider;
+  final int? _userId;
 
   ProfileProvider({
-    ProfileRepository? repository,
-  }) : _repository = repository ?? ProfileRepository();
+    required this._repository,
+    required AuthProvider authProvider,
+  }) : _authProvider = authProvider,
+       _userId = authProvider.userId {
+    final user = authProvider.user;
+
+    if (user != null) {
+      _profile = _mapProfile(user);
+    }
+  }
 
   ProfileModel _profile = ProfileModel.empty;
 
@@ -17,84 +32,170 @@ class ProfileProvider extends ChangeNotifier {
   bool _hasLoaded = false;
   bool _disposed = false;
 
-  String? _error;
+  ApiException? _error;
+  CancelToken? _loadCancelToken;
 
+  // Informasi profil dan status operasi.
   ProfileModel get profile => _profile;
 
   bool get isLoading => _isLoading;
   bool get isSaving => _isSaving;
   bool get hasLoaded => _hasLoaded;
+  bool get hasError => _error != null;
 
-  String? get error => _error;
+  String? get error => _error?.message;
+
+  // Memastikan operasi berasal dari pengguna aktif.
+  bool get _sessionActive =>
+      !_disposed &&
+      _authProvider.isAuthenticated &&
+      _authProvider.userId == _userId;
 
   bool get canEdit =>
-      _hasLoaded && !_isLoading && !_isSaving && !_disposed;
+      _sessionActive &&
+      _hasLoaded &&
+      !_isLoading &&
+      !_isSaving &&
+      !_authProvider.isLoading;
 
-  void _notify() {
-    if (!_disposed) notifyListeners();
+  // Mengambil pesan validasi backend.
+  String? fieldError(String field) {
+    return _error?.firstFieldError(field);
   }
 
-  // Memuat profil pengguna.
+  // Menjaga kompatibilitas model dengan UI lama.
+  ProfileModel _mapProfile(ProfileDto dto) {
+    return ProfileModel(name: dto.name, email: dto.email);
+  }
+
+  // Mencegah notifikasi setelah provider ditutup.
+  void _notify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  // Memvalidasi kepemilikan response profil.
+  void _validateIdentity(ProfileDto dto) {
+    if (dto.id != _userId) {
+      throw ApiException.invalidResponse();
+    }
+  }
+
+  // Memuat profil pengguna dari backend.
   Future<void> loadProfile() async {
-    if (_isLoading || _isSaving || _disposed) return;
+    if (!_sessionActive || _isLoading || _isSaving) {
+      return;
+    }
+
+    final cancelToken = CancelToken();
+    _loadCancelToken = cancelToken;
 
     _isLoading = true;
     _error = null;
+
     _notify();
 
     try {
-      _profile = await _repository.getProfile();
+      final result = await _repository.getProfile(cancelToken: cancelToken);
+
+      if (!_sessionActive) return;
+
+      _validateIdentity(result);
+
+      _profile = _mapProfile(result);
       _hasLoaded = true;
+    } on ApiException catch (exception) {
+      if (!_sessionActive || exception.isCancelled) {
+        return;
+      }
+
+      _error = exception;
     } catch (_) {
-      _error = 'Gagal memuat profil.';
+      if (!_sessionActive) return;
+
+      _error = const ApiException(
+        message: 'Gagal memuat profil pengguna.',
+        type: ApiErrorType.unknown,
+      );
     } finally {
       _isLoading = false;
+      _loadCancelToken = null;
       _notify();
     }
   }
 
-  // Memvalidasi informasi profil.
-  bool _isValid(ProfileModel profile) {
-    final emailPattern = RegExp(
-      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-    );
-
-    final phonePattern = RegExp(
-      r'^\+?[0-9]{8,15}$',
-    );
-
-    return profile.name.trim().length >= 3 &&
-        profile.name.trim().length <= 100 &&
-        emailPattern.hasMatch(profile.email.trim()) &&
-        (profile.phone.isEmpty ||
-            phonePattern.hasMatch(profile.phone));
-  }
-
-  // Memperbarui profil pengguna.
-  Future<bool> updateProfile(
-    ProfileModel profile,
-  ) async {
+  // Menyimpan perubahan nama melalui backend.
+  Future<bool> updateProfile(ProfileModel updatedProfile) async {
     if (!canEdit) return false;
 
-    if (!_isValid(profile)) {
-      _error = 'Informasi profil tidak valid.';
+    _error = null;
+
+    final name = updatedProfile.name.trim();
+
+    if (name.isEmpty || name.runes.length > 100) {
+      _error = const ApiException(
+        message: 'Nama harus terdiri dari 1–100 karakter.',
+        type: ApiErrorType.validation,
+      );
+
       _notify();
 
       return false;
     }
 
+    // Email dan nomor telepon belum dapat diubah.
+    if (updatedProfile.email != _profile.email ||
+        updatedProfile.phone != _profile.phone) {
+      _error = const ApiException(
+        message: 'Saat ini hanya nama yang dapat diperbarui.',
+        type: ApiErrorType.validation,
+      );
+
+      _notify();
+
+      return false;
+    }
+
+    // Menghindari request jika tidak ada perubahan.
+    if (name == _profile.name) {
+      _notify();
+      return true;
+    }
+
     _isSaving = true;
-    _error = null;
     _notify();
 
     try {
-      await _repository.saveProfile(profile);
+      final result = await _repository.updateProfile(name: name);
 
-      _profile = profile;
+      if (!_sessionActive) return false;
 
-      return true;
+      _validateIdentity(result);
+
+      // Menggunakan data terbaru dari backend.
+      _profile = _mapProfile(result);
+      _hasLoaded = true;
+
+      _notify();
+
+      // Menyinkronkan identitas akun global.
+      await _authProvider.refreshUser();
+
+      return _sessionActive;
+    } on ApiException catch (exception) {
+      if (!_sessionActive) return false;
+
+      _error = exception;
+
+      return false;
     } catch (_) {
-      _error = 'Gagal menyimpan perubahan profil.';
+      if (!_sessionActive) return false;
+
+      _error = const ApiException(
+        message: 'Gagal memperbarui profil.',
+        type: ApiErrorType.unknown,
+      );
 
       return false;
     } finally {
@@ -103,9 +204,21 @@ class ProfileProvider extends ChangeNotifier {
     }
   }
 
+  // Menghapus pesan error.
+  void clearError() {
+    if (_disposed || _error == null) return;
+
+    _error = null;
+    _notify();
+  }
+
   @override
   void dispose() {
     _disposed = true;
+
+    _loadCancelToken?.cancel();
+    _loadCancelToken = null;
+
     super.dispose();
   }
 }

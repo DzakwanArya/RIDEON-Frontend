@@ -6,30 +6,40 @@ import 'package:provider/provider.dart';
 import '../../../core/routes/app_router.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/money_formatter.dart';
+
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_loading.dart';
 import '../../../shared/widgets/bento_card.dart';
-import '../../expense/providers/expense_provider.dart';
-import '../../income/providers/income_provider.dart';
+
 import '../../profile/providers/profile_provider.dart';
-import '../../vehicle/providers/vehicle_provider.dart';
-import '../models/dashboard_summary.dart';
+
+import '../../reports/models/financial_report_model.dart';
+import '../../reports/widgets/report_bar_chart.dart';
+
+import '../../service_reminder/providers/service_reminder_provider.dart';
+
+import '../../vehicle/providers/vehicle_api_provider.dart';
+
+import '../dto/dashboard_dto.dart';
+import '../providers/dashboard_provider.dart';
+
 import '../widgets/dashboard_balance_card.dart';
 import '../widgets/dashboard_quick_actions.dart';
 
+/// Dashboard utama RIDEON dari REST API.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
-  String _currency(int value) {
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp',
-      decimalDigits: 0,
-    ).format(value);
-  }
+  // Mengambil waktu berdasarkan WIB.
+  DateTime get _nowJakarta =>
+      DateTime.now().toUtc().add(
+        const Duration(hours: 7),
+      );
 
+  // Menentukan sapaan berdasarkan waktu.
   String _greeting() {
-    final hour = DateTime.now().hour;
+    final hour = _nowJakarta.hour;
 
     if (hour < 11) return 'Selamat pagi';
     if (hour < 15) return 'Selamat siang';
@@ -38,20 +48,21 @@ class DashboardPage extends StatelessWidget {
     return 'Selamat malam';
   }
 
+  // Membuat judul bagian Dashboard.
   Widget _sectionTitle(
     BuildContext context,
     String title,
   ) {
     return Text(
       title,
-      style: Theme.of(context)
-          .textTheme
-          .titleLarge
-          ?.copyWith(fontWeight: FontWeight.w800),
+      style:
+          Theme.of(context).textTheme.titleLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+      ),
     );
   }
 
-  // Header dengan informasi profil pengguna.
+  // Menampilkan profil pengguna.
   Widget _buildHeader(
     BuildContext context,
     ProfileProvider provider,
@@ -63,7 +74,8 @@ class DashboardPage extends StatelessWidget {
       children: [
         Expanded(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment:
+                CrossAxisAlignment.start,
             children: [
               Text('${_greeting()}, 👋'),
               const SizedBox(height: 4),
@@ -72,15 +84,16 @@ class DashboardPage extends StatelessWidget {
                         profile.name == 'Driver RIDEON'
                     ? 'Sobat RIDEON'
                     : profile.firstName,
-                style: theme.textTheme.headlineSmall
-                    ?.copyWith(
+                style:
+                    theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
-                DateFormat('dd/MM/yyyy')
-                    .format(DateTime.now()),
+                DateFormat('dd/MM/yyyy').format(
+                  _nowJakarta,
+                ),
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -89,7 +102,9 @@ class DashboardPage extends StatelessWidget {
         InkWell(
           borderRadius: BorderRadius.circular(50),
           onTap: () {
-            context.goNamed(AppRoutes.profileName);
+            context.goNamed(
+              AppRoutes.profileName,
+            );
           },
           child: CircleAvatar(
             radius: 26,
@@ -109,14 +124,13 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
-  // Ringkasan keuangan dan jadwal service.
+  // Menampilkan ringkasan saldo dari backend.
   Widget _buildSummaryGrid(
     BuildContext context,
-    IncomeProvider income,
-    ExpenseProvider expense,
-    VehicleProvider vehicles,
+    DashboardDto data,
+    bool isStale,
   ) {
-    final vehicle = vehicles.primaryVehicle;
+    final reminder = data.nextService;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -126,57 +140,79 @@ class DashboardPage extends StatelessWidget {
             constraints.maxWidth >= 320 ? 2 : 1;
 
         final width =
-            (constraints.maxWidth - spacing * (columns - 1)) /
+            (constraints.maxWidth -
+                    spacing * (columns - 1)) /
                 columns;
 
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
           children: [
+            // Total pendapatan order.
             BentoCard(
               width: width,
               title: 'Pendapatan',
-              value: _currency(income.todayIncome),
+              value: MoneyFormatter.currency(
+                data.totalOrderIncome,
+              ),
               subtitle: 'Penghasilan order',
               icon: Icons.trending_up_rounded,
               variant: BentoCardVariant.income,
               valueFontSize: 20,
               onTap: () {
-                context.goNamed(AppRoutes.incomeName);
+                context.goNamed(
+                  AppRoutes.incomeName,
+                );
               },
             ),
+
+            // Total pengeluaran.
             BentoCard(
               width: width,
               title: 'Pengeluaran',
-              value: _currency(expense.todayExpense),
+              value: MoneyFormatter.currency(
+                data.totalExpense,
+              ),
               subtitle: 'Biaya operasional',
               icon: Icons.trending_down_rounded,
               variant: BentoCardVariant.expense,
               valueFontSize: 20,
               onTap: () {
-                context.goNamed(AppRoutes.expenseName);
+                context.goNamed(
+                  AppRoutes.expenseName,
+                );
               },
             ),
+
+            // Total tip customer.
             BentoCard(
               width: width,
               title: 'Tip Customer',
-              value: _currency(income.todayTips),
+              value: MoneyFormatter.currency(
+                data.totalTip,
+              ),
               subtitle: 'Penghasilan tambahan',
-              icon: Icons.volunteer_activism_outlined,
+              icon:
+                  Icons.volunteer_activism_outlined,
               variant: BentoCardVariant.tip,
               valueFontSize: 20,
               onTap: () {
-                context.goNamed(AppRoutes.incomeName);
+                context.goNamed(
+                  AppRoutes.incomeName,
+                );
               },
             ),
+
+            // Jadwal servis terdekat dari backend.
             BentoCard(
               width: width,
               title: 'Service Motor',
-              value: !vehicles.hasLoaded
-                  ? 'Belum tersedia'
-                  : vehicle?.countdownLabel ??
+              value: isStale
+                  ? 'Perlu diperbarui'
+                  : reminder?.countdownLabel ??
                       'Belum diatur',
-              subtitle: vehicle?.statusLabel ??
+              subtitle:
+                  reminder?.serviceType ??
                   'Jadwal perawatan',
               icon: Icons.build_outlined,
               variant: BentoCardVariant.service,
@@ -193,17 +229,53 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
-  // Kartu kendaraan utama.
+  // Menampilkan grafik tujuh hari dari Dashboard API.
+  Widget _buildWeeklyChart(
+    DashboardDto data,
+  ) {
+    final points = data.weeklySeries.map((item) {
+      return ReportChartPoint(
+        label: DateFormat('dd/MM').format(
+          item.date,
+        ),
+        income: item.totalIncome.rupiah,
+        expense: item.totalExpense.rupiah,
+      );
+    }).toList();
+
+    return ReportBarChart(
+      points: points,
+    );
+  }
+
+  // Menampilkan ringkasan kendaraan pengguna.
   Widget _buildVehicle(
     BuildContext context,
-    VehicleProvider provider,
+    VehicleApiProvider provider,
   ) {
-    final vehicle = provider.primaryVehicle;
     final theme = Theme.of(context);
+
+    final isDark =
+        theme.brightness == Brightness.dark;
+
+    final accentColor = isDark
+        ? AppColors.primaryLight
+        : AppColors.primaryDark;
+
+    final title =
+        provider.isLoading && !provider.hasLoaded
+            ? 'Memuat kendaraan...'
+            : !provider.hasLoaded
+                ? 'Kendaraan belum tersedia'
+                : provider.isEmpty
+                    ? 'Tambah kendaraan'
+                    : '${provider.totalVehicles} kendaraan terdaftar';
 
     return AppCard(
       onTap: () {
-        context.pushNamed(AppRoutes.vehicleName);
+        context.pushNamed(
+          AppRoutes.vehicleName,
+        );
       },
       child: Row(
         children: [
@@ -211,85 +283,143 @@ class DashboardPage extends StatelessWidget {
             width: 58,
             height: 58,
             decoration: BoxDecoration(
-              color: const Color(0xFFBBF7D0),
-              borderRadius: BorderRadius.circular(18),
+              color:
+                  accentColor.withValues(alpha: 0.12),
+              borderRadius:
+                  BorderRadius.circular(18),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.two_wheeler_rounded,
               size: 32,
-              color: Color(0xFF14532D),
+              color: accentColor,
             ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
               children: [
                 Text(
-                  !provider.hasLoaded
-                      ? 'Kendaraan belum tersedia'
-                      : vehicle?.name ??
-                          'Tambah kendaraan',
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(
+                  title,
+                  style:
+                      theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  vehicle == null
-                      ? 'Kelola motor operasionalmu'
-                      : '${vehicle.plateNumber} • '
-                          '${vehicle.year}',
+                  provider.hasError ||
+                          provider.requiresRefresh
+                      ? 'Data kendaraan perlu diperbarui.'
+                      : 'Kelola motor operasionalmu.',
                   style: theme.textTheme.bodySmall,
                 ),
-                if (vehicle != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    'Service: '
-                    '${DateFormat('dd/MM/yyyy').format(vehicle.nextServiceDate)}',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
               ],
             ),
           ),
-          const Icon(Icons.chevron_right_rounded),
+          const Icon(
+            Icons.chevron_right_rounded,
+          ),
         ],
       ),
     );
   }
 
-  // Menggabungkan aktivitas income dan expense.
+  // Menampilkan peringatan jadwal servis terdekat.
+  Widget _buildServiceAlert(
+    BuildContext context,
+    DashboardDto data,
+    VehicleApiProvider vehicles,
+  ) {
+    final theme = Theme.of(context);
+    final reminder = data.nextService;
+
+    if (reminder == null) {
+      return const SizedBox.shrink();
+    }
+
+    final vehicle = vehicles.findById(
+      reminder.vehicleId,
+    );
+
+    return AppCard(
+      showBorder: false,
+      backgroundColor:
+          theme.colorScheme.errorContainer,
+      onTap: () {
+        context.pushNamed(
+          AppRoutes.serviceReminderName,
+          queryParameters: {
+            'vehicleId':
+                reminder.vehicleId.toString(),
+          },
+        );
+      },
+      child: Row(
+        children: [
+          Icon(
+            Icons.notifications_active_outlined,
+            color:
+                theme.colorScheme.onErrorContainer,
+            size: 30,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
+              children: [
+                Text(
+                  reminder.statusLabel,
+                  style:
+                      theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color:
+                        theme.colorScheme.onErrorContainer,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${vehicle?.name ?? 'Kendaraan'} • '
+                  '${reminder.serviceType}',
+                  style:
+                      theme.textTheme.bodySmall?.copyWith(
+                    color:
+                        theme.colorScheme.onErrorContainer,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  reminder.countdownLabel,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color:
+                        theme.colorScheme.onErrorContainer,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            color:
+                theme.colorScheme.onErrorContainer,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Menampilkan aktivitas terbaru dari Dashboard API.
   Widget _buildActivities(
     BuildContext context,
-    IncomeProvider income,
-    ExpenseProvider expense,
+    DashboardDto data,
   ) {
     final theme = Theme.of(context);
 
-    final activities = <_Activity>[
-      ...income.transactions.map(
-        (item) => _Activity(
-          title: item.platform,
-          amount: item.total,
-          date: item.date,
-          isIncome: true,
-        ),
-      ),
-      ...expense.transactions.map(
-        (item) => _Activity(
-          title: item.category,
-          amount: item.amount,
-          date: item.date,
-          isIncome: false,
-        ),
-      ),
-    ];
-
-    activities.sort(
-      (a, b) => b.date.compareTo(a.date),
-    );
+    final activities =
+        data.recentTransactions;
 
     if (activities.isEmpty) {
       return AppCard(
@@ -308,16 +438,21 @@ class DashboardPage extends StatelessWidget {
             ),
             TextButton.icon(
               onPressed: () {
-                context.goNamed(AppRoutes.incomeName);
+                context.goNamed(
+                  AppRoutes.incomeName,
+                );
               },
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Catat Pendapatan'),
+              label: const Text(
+                'Catat Pendapatan',
+              ),
             ),
           ],
         ),
       );
     }
 
+    // Menampilkan aktivitas sesuai urutan backend.
     return Column(
       children: activities.take(5).map((item) {
         final isDark =
@@ -332,7 +467,10 @@ class DashboardPage extends StatelessWidget {
                 : const Color(0xFF6D28D9);
 
         return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          key: ValueKey(item.uniqueKey),
+          padding: const EdgeInsets.only(
+            bottom: 12,
+          ),
           child: AppCard(
             onTap: () {
               context.goNamed(
@@ -347,8 +485,10 @@ class DashboardPage extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(14),
+                    color:
+                        color.withValues(alpha: 0.15),
+                    borderRadius:
+                        BorderRadius.circular(14),
                   ),
                   child: Icon(
                     item.isIncome
@@ -364,22 +504,23 @@ class DashboardPage extends StatelessWidget {
                         CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.title,
-                        style: theme.textTheme.titleSmall
-                            ?.copyWith(
+                        item.displayTitle,
+                        style:
+                            theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        DateFormat('dd/MM/yyyy')
-                            .format(item.date),
-                        style: theme.textTheme.bodySmall,
+                        '${item.typeLabel} • '
+                        '${DateFormat('dd/MM/yyyy').format(item.date)}',
+                        style:
+                            theme.textTheme.bodySmall,
                       ),
                       const SizedBox(height: 6),
                       Text(
                         '${item.isIncome ? '+' : '-'}'
-                        '${_currency(item.amount)}',
+                        '${MoneyFormatter.currency(item.amount)}',
                         style: TextStyle(
                           color: color,
                           fontWeight: FontWeight.w800,
@@ -388,7 +529,9 @@ class DashboardPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                ),
               ],
             ),
           ),
@@ -397,35 +540,90 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
+  // Menampilkan kesalahan pengambilan Dashboard.
+  Widget _buildError(
+    BuildContext context,
+    DashboardProvider provider,
+  ) {
+    final theme = Theme.of(context);
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: AppCard(
+        showBorder: false,
+        backgroundColor:
+            theme.colorScheme.errorContainer,
+        child: Column(
+          crossAxisAlignment:
+              CrossAxisAlignment.start,
+          children: [
+            Text(
+              provider.error ??
+                  'Ringkasan Dashboard belum tersedia.',
+              style: TextStyle(
+                color:
+                    theme.colorScheme.onErrorContainer,
+              ),
+            ),
+            if (provider.hasLoaded) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Menampilkan data terakhir yang berhasil dimuat.',
+                style:
+                    theme.textTheme.bodySmall?.copyWith(
+                  color:
+                      theme.colorScheme.onErrorContainer,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: provider.isLoading
+                  ? null
+                  : provider.refresh,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Coba Lagi'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final income = context.watch<IncomeProvider>();
-    final expense = context.watch<ExpenseProvider>();
-    final vehicles = context.watch<VehicleProvider>();
-    final profile = context.watch<ProfileProvider>();
+    final dashboard =
+        context.watch<DashboardProvider>();
 
-    final hasLoaded =
-        income.hasLoaded && expense.hasLoaded;
+    final vehicles =
+        context.watch<VehicleApiProvider>();
 
-    final isLoading =
-        income.isLoading || expense.isLoading;
+    final profile =
+        context.watch<ProfileProvider>();
 
-    final vehicle = vehicles.primaryVehicle;
+    final data = dashboard.dashboard;
 
-    final summary = DashboardSummary(
-      income: income.todayIncome,
-      expense: expense.todayExpense,
-      tips: income.todayTips,
-      vehicleName: vehicle?.name,
-      nextServiceDate: vehicle?.nextServiceDate,
-    );
+    final nextService = data?.nextService;
 
-    // Memperbarui seluruh data Dashboard.
+    // Memeriksa peringatan servis dari Dashboard API.
+    final needsServiceAttention =
+        nextService != null &&
+        !dashboard.isStale &&
+        !dashboard.hasError &&
+        (nextService.isDueSoon ||
+            nextService.isDueToday ||
+            nextService.isOverdue);
+
+    // Memperbarui data Dashboard dan modul terkait.
     Future<void> refresh() async {
+      final services =
+          context.read<ServiceReminderProvider>();
+
       await Future.wait([
-        income.loadTransactions(),
-        expense.loadTransactions(),
+        dashboard.resetFilter(),
         vehicles.loadVehicles(),
+        services.loadReminders(),
         profile.loadProfile(),
       ]);
     }
@@ -443,40 +641,56 @@ class DashboardPage extends StatelessWidget {
                 physics:
                     const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(
-                  20, 24, 20, 32,
+                  20,
+                  24,
+                  20,
+                  32,
                 ),
                 children: [
-                  _buildHeader(context, profile),
+                  // Header Dashboard.
+                  _buildHeader(
+                    context,
+                    profile,
+                  ),
                   const SizedBox(height: 24),
 
-                  if (!hasLoaded && isLoading)
+                  // Loading awal Dashboard.
+                  if (data == null &&
+                      dashboard.isLoading)
                     const AppLoading(
-                      message: 'Memuat ringkasan...',
+                      message: 'Memuat Dashboard...',
                     )
-                  else if (!hasLoaded)
-                    AppCard(
-                      child: Column(
-                        children: [
-                          const Text(
-                            'Ringkasan belum tersedia.',
-                          ),
-                          TextButton(
-                            onPressed: refresh,
-                            child: const Text('Coba Lagi'),
-                          ),
-                        ],
-                      ),
+                  else if (data == null)
+                    _buildError(
+                      context,
+                      dashboard,
                     )
                   else ...[
-                    if (income.error != null ||
-                        expense.error != null) ...[
+                    if (dashboard.hasError) ...[
+                      _buildError(
+                        context,
+                        dashboard,
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // Informasi pembaruan data.
+                    if (dashboard.isLoading) ...[
+                      const LinearProgressIndicator(),
+                      const SizedBox(height: 12),
+                    ],
+
+                    if (dashboard.isStale &&
+                        !dashboard.hasError) ...[
                       const Text(
-                        'Sebagian data gagal diperbarui.',
+                        'Ringkasan sedang diperbarui.',
                       ),
                       const SizedBox(height: 12),
                     ],
+
+                    // Kartu saldo dari backend.
                     DashboardBalanceCard(
-                      summary: summary,
+                      summary: data,
                       onTap: () {
                         context.goNamed(
                           AppRoutes.reportsName,
@@ -486,12 +700,18 @@ class DashboardPage extends StatelessWidget {
                   ],
 
                   const SizedBox(height: 28),
-                  _sectionTitle(context, 'Aksi cepat'),
+
+                  // Aksi cepat pengguna.
+                  _sectionTitle(
+                    context,
+                    'Aksi cepat',
+                  ),
                   const SizedBox(height: 12),
                   const DashboardQuickActions(),
                   const SizedBox(height: 28),
 
-                  if (hasLoaded) ...[
+                  // Ringkasan keuangan harian.
+                  if (data != null) ...[
                     _sectionTitle(
                       context,
                       'Ringkasan hari ini',
@@ -499,22 +719,50 @@ class DashboardPage extends StatelessWidget {
                     const SizedBox(height: 16),
                     _buildSummaryGrid(
                       context,
-                      income,
-                      expense,
+                      data,
+                      dashboard.isStale,
+                    ),
+                    const SizedBox(height: 28),
+                  ],
+
+                  // Pengingat servis yang perlu perhatian.
+                  if (data != null &&
+                      needsServiceAttention) ...[
+                    _sectionTitle(
+                      context,
+                      'Pengingat Servis',
+                    ),
+                    const SizedBox(height: 12),
+                    _buildServiceAlert(
+                      context,
+                      data,
                       vehicles,
                     ),
                     const SizedBox(height: 28),
                   ],
 
+                  // Ringkasan kendaraan.
                   _sectionTitle(
                     context,
-                    'Kendaraan utama',
+                    'Kendaraan saya',
                   ),
                   const SizedBox(height: 16),
-                  _buildVehicle(context, vehicles),
+                  _buildVehicle(
+                    context,
+                    vehicles,
+                  ),
                   const SizedBox(height: 28),
 
-                  if (hasLoaded) ...[
+                  // Grafik mingguan dan aktivitas terbaru.
+                  if (data != null) ...[
+                    _sectionTitle(
+                      context,
+                      'Keuangan 7 hari terakhir',
+                    ),
+                    const SizedBox(height: 16),
+                    _buildWeeklyChart(data),
+                    const SizedBox(height: 28),
+
                     _sectionTitle(
                       context,
                       'Aktivitas terbaru',
@@ -522,8 +770,7 @@ class DashboardPage extends StatelessWidget {
                     const SizedBox(height: 16),
                     _buildActivities(
                       context,
-                      income,
-                      expense,
+                      data,
                     ),
                   ],
 
@@ -545,19 +792,21 @@ class DashboardPage extends StatelessWidget {
                               'Design System Preview',
                             ),
                           ),
-                          Icon(Icons.chevron_right_rounded),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                          ),
                         ],
                       ),
                     ),
                   ],
 
                   const SizedBox(height: 24),
+
                   Text(
                     'RIDEON • Ride Smart, Earn More.',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodySmall,
+                    style:
+                        Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ),
@@ -567,19 +816,4 @@ class DashboardPage extends StatelessWidget {
       ),
     );
   }
-}
-
-// Model aktivitas Dashboard.
-class _Activity {
-  final String title;
-  final int amount;
-  final DateTime date;
-  final bool isIncome;
-
-  const _Activity({
-    required this.title,
-    required this.amount,
-    required this.date,
-    required this.isIncome,
-  });
 }

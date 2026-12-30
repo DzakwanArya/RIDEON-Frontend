@@ -4,14 +4,23 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/routes/app_routes.dart';
+
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_empty_state.dart';
 import '../../../shared/widgets/app_error_state.dart';
 import '../../../shared/widgets/app_loading.dart';
-import '../../vehicle/models/vehicle_model.dart';
-import '../../vehicle/providers/vehicle_provider.dart';
 
+import '../../vehicle/providers/vehicle_api_provider.dart';
+
+import '../dto/service_reminder_dto.dart';
+import '../providers/service_reminder_provider.dart';
+import '../widgets/complete_service_dialog.dart';
+
+import 'service_history_page.dart';
+import 'service_reminder_form_page.dart';
+
+/// Halaman pengelolaan jadwal servis dari backend.
 class ServiceReminderPage extends StatefulWidget {
   final String? vehicleId;
 
@@ -27,375 +36,999 @@ class ServiceReminderPage extends StatefulWidget {
 
 class _ServiceReminderPageState
     extends State<ServiceReminderPage> {
-  String? _selectedVehicleId;
+  int? _selectedVehicleId;
+
+  String _selectedStatus = 'all';
 
   @override
   void initState() {
     super.initState();
 
-    _selectedVehicleId = widget.vehicleId;
+    // Membaca ID kendaraan dari parameter route.
+    _selectedVehicleId = int.tryParse(
+      widget.vehicleId ?? '',
+    );
   }
 
+  // Mengubah format tanggal servis.
   String _formatDate(DateTime date) {
     return DateFormat('dd/MM/yyyy').format(date);
   }
 
-  // Menentukan warna status service.
-  Color _statusColor(ServiceStatus status) {
-    switch (status) {
-      case ServiceStatus.safe:
-        return const Color(0xFF14532D);
-      case ServiceStatus.upcoming:
-        return const Color(0xFF92400E);
-      case ServiceStatus.dueToday:
-        return const Color(0xFF9A3412);
-      case ServiceStatus.overdue:
-        return const Color(0xFF991B1B);
+  // Menentukan warna status berdasarkan response backend.
+  Color _statusColor(
+    BuildContext context,
+    ServiceReminderDto reminder,
+  ) {
+    final theme = Theme.of(context);
+    final isDark =
+        theme.brightness == Brightness.dark;
+
+    if (reminder.isOverdue ||
+        reminder.isDueToday) {
+      return theme.colorScheme.error;
     }
+
+    if (reminder.isDueSoon) {
+      return isDark
+          ? const Color(0xFFFCD34D)
+          : const Color(0xFF92400E);
+    }
+
+    if (reminder.isUpcoming) {
+      return isDark
+          ? const Color(0xFF86EFAC)
+          : const Color(0xFF15803D);
+    }
+
+    return theme.colorScheme.onSurfaceVariant;
   }
 
-  // Mencatat service yang telah dilakukan.
-  Future<void> _recordService(
-    VehicleProvider provider,
-    VehicleModel vehicle,
+  // Memeriksa kesiapan data kendaraan.
+  bool _vehiclesReady(
+    VehicleApiProvider vehicles,
+  ) {
+    return vehicles.hasLoaded &&
+        vehicles.isNotEmpty &&
+        !vehicles.isBusy &&
+        !vehicles.requiresRefresh;
+  }
+
+  // Memuat ulang data servis dan kendaraan.
+  Future<void> _refresh(
+    ServiceReminderProvider provider,
+    VehicleApiProvider vehicles,
   ) async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now(),
-      firstDate: DateUtils.dateOnly(vehicle.lastServiceDate),
-      lastDate: DateTime.now(),
-      helpText: 'Pilih tanggal service',
+    await Future.wait([
+      provider.loadReminders(),
+      vehicles.loadVehicles(),
+    ]);
+  }
+
+  // Membuka form jadwal servis.
+  Future<void> _openForm(
+    ServiceReminderProvider provider,
+    VehicleApiProvider vehicles, {
+    ServiceReminderDto? reminder,
+  }) async {
+    if (!provider.canEdit ||
+        !_vehiclesReady(vehicles)) {
+      return;
+    }
+
+    final success = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ServiceReminderFormPage(
+          provider: provider,
+          vehicleProvider: vehicles,
+          reminder: reminder,
+          initialVehicleId:
+              _selectedVehicleId,
+        ),
+      ),
     );
 
-    if (date == null || !mounted) return;
+    if (!mounted || success != true) {
+      return;
+    }
+
+    _showMessage(
+      reminder == null
+          ? 'Jadwal servis berhasil ditambahkan.'
+          : 'Jadwal servis berhasil diperbarui.',
+    );
+  }
+
+  // Menampilkan pesan hasil operasi.
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+        ),
+      );
+  }
+
+  // Menghapus jadwal setelah konfirmasi.
+  Future<void> _delete(
+    ServiceReminderProvider provider,
+    ServiceReminderDto reminder,
+  ) async {
+    if (!provider.canDelete) {
+      return;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Catat service?'),
-        content: Text(
-          'Service ${vehicle.name} pada ${_formatDate(date)} '
-          'akan dicatat. Jadwal berikutnya diperbarui otomatis.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text(
+            'Hapus jadwal servis?',
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Simpan'),
+          content: Text(
+            'Hapus jadwal ${reminder.serviceType}? '
+            'Jadwal yang memiliki riwayat servis '
+            'tidak dapat dihapus.',
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('Batal'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              style: TextButton.styleFrom(
+                foregroundColor:
+                    Theme.of(dialogContext)
+                        .colorScheme
+                        .error,
+              ),
+              child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!mounted || confirmed != true) {
+      return;
+    }
 
-    final success = await provider.recordService(vehicle.id, date);
+    final success = await provider.deleteReminder(
+      reminder.id,
+    );
 
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? 'Service berhasil dicatat.'
-              : provider.error ?? 'Gagal mencatat service.',
+    _showMessage(
+      success
+          ? 'Jadwal servis berhasil dihapus.'
+          : provider.error ??
+              'Gagal menghapus jadwal servis.',
+    );
+  }
+
+  // Mencatat servis yang telah dilakukan.
+  Future<void> _complete(
+    ServiceReminderProvider provider,
+    ServiceReminderDto reminder,
+  ) async {
+    if (!provider.canEdit) {
+      return;
+    }
+
+    final request =
+        await showDialog<CompleteServiceRequestDto>(
+      context: context,
+      builder: (_) {
+        return CompleteServiceDialog(
+          reminder: reminder,
+        );
+      },
+    );
+
+    if (!mounted || request == null) {
+      return;
+    }
+
+    final success = await provider.completeService(
+      reminder.id,
+      request,
+    );
+
+    if (!mounted) return;
+
+    _showMessage(
+      success
+          ? 'Servis berhasil dicatat. Jadwal diperbarui.'
+          : provider.error ??
+              'Gagal menyelesaikan servis.',
+    );
+  }
+
+  // Membuka riwayat berdasarkan ID pengingat.
+  void _openHistory(
+    ServiceReminderProvider provider,
+    VehicleApiProvider vehicles,
+    ServiceReminderDto reminder,
+  ) {
+    final vehicle = vehicles.findById(
+      reminder.vehicleId,
+    );
+
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ServiceHistoryPage(
+          provider: provider,
+          reminder: reminder,
+          vehicleName:
+              vehicle?.name ?? 'Kendaraan',
         ),
       ),
     );
   }
 
-  // Kartu countdown service.
-  Widget _buildCountdown(VehicleModel vehicle) {
+  // Membuat kartu statistik servis.
+  Widget _buildStatistic(
+    BuildContext context, {
+    required String label,
+    required int count,
+    required IconData icon,
+    required Color color,
+  }) {
     final theme = Theme.of(context);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: _statusColor(vehicle.serviceStatus),
-        borderRadius: BorderRadius.circular(28),
-      ),
+    return AppCard(
       child: Column(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.build_circle_outlined,
-            color: Colors.white,
-            size: 64,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            vehicle.statusLabel,
-            style: const TextStyle(color: Colors.white),
+          Icon(
+            icon,
+            color: color,
+            size: 26,
           ),
           const SizedBox(height: 12),
           Text(
-            vehicle.daysRemaining.abs().toString(),
-            style: theme.textTheme.displayLarge?.copyWith(
-              color: Colors.white,
+            count.toString(),
+            style:
+                theme.textTheme.headlineSmall?.copyWith(
+              color: color,
               fontWeight: FontWeight.w800,
             ),
           ),
+          const SizedBox(height: 6),
           Text(
-            vehicle.daysRemaining < 0
-                ? 'Hari terlambat'
-                : vehicle.daysRemaining == 0
-                    ? 'Service hari ini'
-                    : 'Hari menuju service',
-            style: const TextStyle(color: Colors.white),
-          ),
-          const SizedBox(height: 24),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: LinearProgressIndicator(
-              value: vehicle.serviceProgress,
-              minHeight: 8,
-              color: Colors.white,
-              backgroundColor: Colors.white24,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Jadwal: ${_formatDate(vehicle.nextServiceDate)}',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
+            label,
+            style: theme.textTheme.bodySmall,
           ),
         ],
       ),
     );
   }
 
-  Widget _detailRow(
-    String label,
-    String value,
-    IconData icon,
+  // Menampilkan statistik seluruh jadwal servis.
+  Widget _buildStatistics(
+    BuildContext context,
+    ServiceReminderProvider provider,
   ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        children: [
-          Icon(icon, size: 22),
-          const SizedBox(width: 12),
-          Expanded(child: Text(label)),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
+    final theme = Theme.of(context);
+
+    final isDark =
+        theme.brightness == Brightness.dark;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 12.0;
+
+        final columns =
+            constraints.maxWidth >= 280 ? 2 : 1;
+
+        final width =
+            (constraints.maxWidth -
+                    spacing * (columns - 1)) /
+                columns;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            SizedBox(
+              width: width,
+              child: _buildStatistic(
+                context,
+                label: 'Aman',
+                count: provider.upcomingCount,
+                icon:
+                    Icons.check_circle_outline_rounded,
+                color: theme.colorScheme.primary,
               ),
             ),
+            SizedBox(
+              width: width,
+              child: _buildStatistic(
+                context,
+                label: 'Segera Servis',
+                count: provider.dueSoonCount,
+                icon: Icons.schedule_rounded,
+                color: isDark
+                    ? const Color(0xFFFCD34D)
+                    : const Color(0xFF92400E),
+              ),
+            ),
+            SizedBox(
+              width: width,
+              child: _buildStatistic(
+                context,
+                label: 'Hari Ini',
+                count: provider.dueTodayCount,
+                icon:
+                    Icons.notifications_active_outlined,
+                color: theme.colorScheme.tertiary,
+              ),
+            ),
+            SizedBox(
+              width: width,
+              child: _buildStatistic(
+                context,
+                label: 'Terlambat',
+                count: provider.overdueCount,
+                icon: Icons.warning_amber_rounded,
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // Menampilkan filter kendaraan dan status.
+  Widget _buildFilters(
+    VehicleApiProvider vehicles,
+  ) {
+    final selectedId =
+        vehicles.findById(
+                  _selectedVehicleId ?? 0,
+                ) !=
+                null
+            ? _selectedVehicleId!
+            : 0;
+
+    return Column(
+      crossAxisAlignment:
+          CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<int>(
+          key: ValueKey(selectedId),
+          initialValue: selectedId,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Kendaraan',
+            prefixIcon:
+                Icon(Icons.two_wheeler_rounded),
+          ),
+          items: [
+            const DropdownMenuItem(
+              value: 0,
+              child: Text('Semua kendaraan'),
+            ),
+            ...vehicles.vehicles.map(
+              (vehicle) {
+                return DropdownMenuItem(
+                  value: vehicle.id,
+                  child: Text(
+                    '${vehicle.name} • '
+                    '${vehicle.plateNumber}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                );
+              },
+            ),
+          ],
+          onChanged: (value) {
+            setState(() {
+              _selectedVehicleId =
+                  value == 0 ? null : value;
+            });
+          },
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(
+          initialValue: _selectedStatus,
+          isExpanded: true,
+          decoration: const InputDecoration(
+            labelText: 'Status servis',
+            prefixIcon: Icon(
+              Icons.filter_list_rounded,
+            ),
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: 'all',
+              child: Text('Semua status'),
+            ),
+            DropdownMenuItem(
+              value: 'upcoming',
+              child: Text('Aman'),
+            ),
+            DropdownMenuItem(
+              value: 'due_soon',
+              child: Text('Segera servis'),
+            ),
+            DropdownMenuItem(
+              value: 'due_today',
+              child: Text('Servis hari ini'),
+            ),
+            DropdownMenuItem(
+              value: 'overdue',
+              child: Text('Terlambat'),
+            ),
+          ],
+          onChanged: (value) {
+            if (value == null) return;
+
+            setState(() {
+              _selectedStatus = value;
+            });
+          },
+        ),
+      ],
+    );
+  }
+
+  // Menampilkan kartu jadwal servis.
+  Widget _buildReminderCard(
+    BuildContext context,
+    ServiceReminderProvider provider,
+    VehicleApiProvider vehicles,
+    ServiceReminderDto reminder,
+  ) {
+    final theme = Theme.of(context);
+
+    final color = _statusColor(
+      context,
+      reminder,
+    );
+
+    final vehicle = vehicles.findById(
+      reminder.vehicleId,
+    );
+
+    final notes = reminder.notes?.trim() ?? '';
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
+        children: [
+          // Informasi kendaraan dan jenis servis.
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: color.withValues(
+                    alpha: 0.12,
+                  ),
+                  borderRadius:
+                      BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  Icons.build_outlined,
+                  size: 28,
+                  color: color,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      reminder.serviceType,
+                      style:
+                          theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      vehicle == null
+                          ? 'Kendaraan #${reminder.vehicleId}'
+                          : '${vehicle.name} • '
+                              '${vehicle.plateNumber}',
+                      style:
+                          theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+
+              // Menu edit dan hapus jadwal.
+              PopupMenuButton<String>(
+                enabled: provider.canEdit,
+                tooltip: 'Pengaturan jadwal servis',
+                onSelected: (value) async {
+                  if (value == 'edit') {
+                    await _openForm(
+                      provider,
+                      vehicles,
+                      reminder: reminder,
+                    );
+                  } else if (value == 'delete') {
+                    await _delete(
+                      provider,
+                      reminder,
+                    );
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    enabled: _vehiclesReady(vehicles),
+                    child: const Text('Edit Jadwal'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Hapus Jadwal'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Countdown berdasarkan perhitungan backend.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.10),
+              borderRadius:
+                  BorderRadius.circular(18),
+            ),
+            child: Column(
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
+              children: [
+                Text(
+                  reminder.statusLabel,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  reminder.countdownLabel,
+                  style:
+                      theme.textTheme.headlineSmall?.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Servis berikutnya: '
+                  '${_formatDate(reminder.nextServiceDate)}',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Informasi jadwal servis.
+          _buildDetail(
+            context,
+            'Servis terakhir',
+            _formatDate(reminder.lastServiceDate),
+          ),
+          const SizedBox(height: 10),
+          _buildDetail(
+            context,
+            'Interval servis',
+            '${reminder.intervalMonths} bulan',
+          ),
+
+          if (notes.isNotEmpty) ...[
+            const Divider(height: 28),
+            Text(
+              'Catatan',
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            Text(notes),
+          ],
+
+          const SizedBox(height: 20),
+
+          // Menyelesaikan servis.
+          AppButton(
+            label: 'Selesaikan Servis',
+            icon: Icons.check_circle_outline_rounded,
+            isDisabled: !provider.canEdit,
+            onPressed: () {
+              _complete(
+                provider,
+                reminder,
+              );
+            },
+          ),
+          const SizedBox(height: 12),
+
+          // Membuka riwayat servis.
+          AppButton(
+            label: 'Lihat Riwayat',
+            variant: AppButtonVariant.outlined,
+            icon: Icons.history_rounded,
+            isDisabled: provider.isBusy,
+            onPressed: () {
+              _openHistory(
+                provider,
+                vehicles,
+                reminder,
+              );
+            },
           ),
         ],
+      ),
+    );
+  }
+
+  // Menampilkan detail informasi jadwal.
+  Widget _buildDetail(
+    BuildContext context,
+    String label,
+    String value,
+  ) {
+    final theme = Theme.of(context);
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: theme.textTheme.bodyMedium,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style:
+                theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Menampilkan pesan kesalahan API.
+  Widget _buildErrorBanner(
+    BuildContext context,
+    ServiceReminderProvider provider,
+    VehicleApiProvider vehicles,
+  ) {
+    final theme = Theme.of(context);
+
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: AppCard(
+        backgroundColor:
+            theme.colorScheme.errorContainer,
+        showBorder: false,
+        child: Column(
+          crossAxisAlignment:
+              CrossAxisAlignment.start,
+          children: [
+            Text(
+              provider.error ??
+                  vehicles.error ??
+                  'Data perlu diperbarui.',
+              style:
+                  theme.textTheme.bodyMedium?.copyWith(
+                color:
+                    theme.colorScheme.onErrorContainer,
+              ),
+            ),
+            const SizedBox(height: 12),
+            AppButton(
+              label: 'Muat Ulang',
+              icon: Icons.refresh_rounded,
+              variant:
+                  AppButtonVariant.outlined,
+              isDisabled:
+                  provider.isBusy ||
+                  vehicles.isBusy,
+              onPressed: () {
+                _refresh(
+                  provider,
+                  vehicles,
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Menampilkan halaman utama pengingat servis.
+  Widget _buildContent(
+    BuildContext context,
+    ServiceReminderProvider provider,
+    VehicleApiProvider vehicles,
+  ) {
+    final theme = Theme.of(context);
+
+    if (provider.isLoading &&
+        !provider.hasLoaded) {
+      return const Center(
+        child: AppLoading(
+          message: 'Memuat jadwal servis...',
+        ),
+      );
+    }
+
+    if (!provider.hasLoaded) {
+      return Center(
+        child: AppErrorState(
+          title: 'Gagal memuat jadwal servis',
+          description: provider.error,
+          onRetry: () {
+            _refresh(provider, vehicles);
+          },
+        ),
+      );
+    }
+
+    final effectiveVehicleId =
+        vehicles.findById(
+                  _selectedVehicleId ?? 0,
+                ) !=
+                null
+            ? _selectedVehicleId
+            : null;
+
+    // Memfilter daftar berdasarkan pilihan pengguna.
+    final filtered = provider
+        .remindersForVehicle(
+          effectiveVehicleId,
+        )
+        .where((item) {
+          return _selectedStatus == 'all' ||
+              item.status == _selectedStatus;
+        })
+        .toList();
+
+    final canCreate =
+        provider.canCreate &&
+        _vehiclesReady(vehicles);
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: 800,
+        ),
+        child: RefreshIndicator(
+          onRefresh: () {
+            return _refresh(
+              provider,
+              vehicles,
+            );
+          },
+          child: ListView(
+            physics:
+                const AlwaysScrollableScrollPhysics(),
+            padding:
+                const EdgeInsets.all(20),
+            children: [
+              // Header halaman.
+              Text(
+                'Motor sehat, cuan lancar.',
+                style:
+                    theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Kelola jadwal perawatan kendaraanmu.',
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 24),
+
+              // Statistik seluruh jadwal.
+              _buildStatistics(
+                context,
+                provider,
+              ),
+              const SizedBox(height: 24),
+
+              // Tombol tambah jadwal.
+              AppButton(
+                label: 'Tambah Jadwal Servis',
+                icon: Icons.add_rounded,
+                isDisabled: !canCreate,
+                onPressed: () {
+                  _openForm(
+                    provider,
+                    vehicles,
+                  );
+                },
+              ),
+              const SizedBox(height: 24),
+
+              if (provider.isLoading ||
+                  vehicles.isLoading) ...[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 16),
+              ],
+
+              // Pesan kegagalan atau data yang perlu diperbarui.
+              if (provider.hasError ||
+                  provider.requiresRefresh ||
+                  vehicles.hasError ||
+                  vehicles.requiresRefresh) ...[
+                _buildErrorBanner(
+                  context,
+                  provider,
+                  vehicles,
+                ),
+                const SizedBox(height: 20),
+              ],
+
+              // Kondisi belum memiliki kendaraan.
+              if (vehicles.hasLoaded &&
+                  vehicles.isEmpty) ...[
+                AppCard(
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.two_wheeler_rounded,
+                        size: 36,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Tambahkan kendaraan terlebih dahulu.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      AppButton(
+                        label: 'Kelola Kendaraan',
+                        icon: Icons.add_rounded,
+                        variant:
+                            AppButtonVariant.outlined,
+                        onPressed: () {
+                          context.pushNamed(
+                            AppRoutes.vehicleName,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+
+              // Filter jadwal servis.
+              _buildFilters(vehicles),
+              const SizedBox(height: 24),
+
+              Text(
+                'Jadwal Servis (${filtered.length})',
+                style:
+                    theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Menampilkan kondisi daftar kosong.
+              if (filtered.isEmpty)
+                AppEmptyState(
+                  title: provider.isEmpty
+                      ? 'Belum ada jadwal servis'
+                      : 'Jadwal tidak ditemukan',
+                  description: provider.isEmpty
+                      ? 'Buat jadwal perawatan kendaraanmu.'
+                      : 'Tidak ada jadwal sesuai filter.',
+                  icon: Icons.build_outlined,
+                  actionLabel: provider.isEmpty
+                      ? 'Tambah Jadwal'
+                      : 'Reset Filter',
+                  onAction: provider.isEmpty
+                      ? canCreate
+                          ? () {
+                              _openForm(
+                                provider,
+                                vehicles,
+                              );
+                            }
+                          : null
+                      : () {
+                          setState(() {
+                            _selectedVehicleId = null;
+                            _selectedStatus = 'all';
+                          });
+                        },
+                )
+              else
+                ...filtered.map(
+                  (reminder) => Padding(
+                    padding:
+                        const EdgeInsets.only(
+                      bottom: 16,
+                    ),
+                    child: _buildReminderCard(
+                      context,
+                      provider,
+                      vehicles,
+                      reminder,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<VehicleProvider>();
-    final theme = Theme.of(context);
+    final provider =
+        context.watch<ServiceReminderProvider>();
 
-    VehicleModel? selected = provider.primaryVehicle;
-
-    for (final item in provider.vehicles) {
-      if (item.id == _selectedVehicleId) {
-        selected = item;
-        break;
-      }
-    }
-
-    final vehicle = selected;
+    final vehicles =
+        context.watch<VehicleApiProvider>();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Service Reminder'),
+        actions: [
+          IconButton(
+            tooltip: 'Muat ulang jadwal servis',
+            onPressed:
+                provider.isBusy || vehicles.isBusy
+                    ? null
+                    : () {
+                        _refresh(
+                          provider,
+                          vehicles,
+                        );
+                      },
+            icon: const Icon(
+              Icons.refresh_rounded,
+            ),
+          ),
+        ],
       ),
-      body: SafeArea(
-        child: provider.isLoading && !provider.hasLoaded
-            ? const Center(
-                child: AppLoading(
-                  message: 'Memuat jadwal service...',
-                ),
-              )
-            : !provider.hasLoaded
-                ? Center(
-                    child: AppErrorState(
-                      title: 'Gagal memuat jadwal',
-                      description: provider.error,
-                      onRetry: provider.loadVehicles,
-                    ),
-                  )
-                : vehicle == null
-                    ? Center(
-                        child: AppEmptyState(
-                          title: 'Belum ada kendaraan',
-                          description:
-                              'Tambahkan kendaraan untuk '
-                              'membuat jadwal service.',
-                          icon: Icons.build_outlined,
-                          actionLabel: 'Tambah Kendaraan',
-                          onAction: () {
-                            context.pushNamed(AppRoutes.vehicleName);
-                          },
-                        ),
-                      )
-                    : Center(
-                        child: ConstrainedBox(
-                          constraints:
-                              const BoxConstraints(maxWidth: 800),
-                          child: RefreshIndicator(
-                            onRefresh: provider.loadVehicles,
-                            child: ListView(
-                              physics:
-                                  const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.all(20),
-                              children: [
-                                Text(
-                                  'Motor sehat, cuan lancar.',
-                                  style: theme.textTheme.headlineSmall
-                                      ?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                const Text(
-                                  'Jangan lewatkan jadwal '
-                                  'perawatan kendaraanmu.',
-                                ),
-                                const SizedBox(height: 24),
-
-                                // Memilih kendaraan.
-                                DropdownButtonFormField<String>(
-                                  key: ValueKey(vehicle.id),
-                                  initialValue: vehicle.id,
-                                  isExpanded: true,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Kendaraan',
-                                    prefixIcon: Icon(
-                                      Icons.two_wheeler_rounded,
-                                    ),
-                                  ),
-                                  items: provider.vehicles.map((item) {
-                                    return DropdownMenuItem(
-                                      value: item.id,
-                                      child: Text(item.name),
-                                    );
-                                  }).toList(),
-                                  onChanged: provider.isSaving
-                                      ? null
-                                      : (value) {
-                                          setState(() {
-                                            _selectedVehicleId = value;
-                                          });
-                                        },
-                                ),
-                                const SizedBox(height: 24),
-                                _buildCountdown(vehicle),
-                                const SizedBox(height: 24),
-
-                                // Detail jadwal service.
-                                AppCard(
-                                  child: Column(
-                                    children: [
-                                      _detailRow(
-                                        'Service terakhir',
-                                        _formatDate(
-                                          vehicle.lastServiceDate,
-                                        ),
-                                        Icons.history_rounded,
-                                      ),
-                                      const Divider(),
-                                      _detailRow(
-                                        'Interval service',
-                                        '${vehicle.serviceIntervalMonths} bulan',
-                                        Icons.timelapse_rounded,
-                                      ),
-                                      const Divider(),
-                                      _detailRow(
-                                        'Service berikutnya',
-                                        _formatDate(
-                                          vehicle.nextServiceDate,
-                                        ),
-                                        Icons.event_available,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(height: 24),
-                                AppButton(
-                                  label: 'Tandai Sudah Service',
-                                  icon: Icons.check_circle_outline,
-                                  isLoading: provider.isSaving,
-                                  isDisabled: !provider.canEdit,
-                                  onPressed: () {
-                                    _recordService(provider, vehicle);
-                                  },
-                                ),
-                                const SizedBox(height: 28),
-
-                                // Riwayat service.
-                                Text(
-                                  'Riwayat service',
-                                  style: theme.textTheme.titleLarge
-                                      ?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                if (vehicle.serviceHistory.isEmpty)
-                                  const AppEmptyState(
-                                    title: 'Belum ada riwayat',
-                                    description:
-                                        'Service yang dicatat '
-                                        'akan muncul di sini.',
-                                    icon: Icons.history_rounded,
-                                  )
-                                else
-                                  ...vehicle.serviceHistory.map((date) {
-                                    return Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 12,
-                                      ),
-                                      child: AppCard(
-                                        child: Row(
-                                          children: [
-                                            const Icon(
-                                              Icons.check_circle,
-                                              color: Color(0xFF22C55E),
-                                            ),
-                                            const SizedBox(width: 12),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  const Text('Service motor'),
-                                                  const SizedBox(height: 4),
-                                                  Text(
-                                                    _formatDate(date),
-                                                    style: theme
-                                                        .textTheme.bodySmall,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            const Text('Selesai'),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  }),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+      body: AppLoadingOverlay(
+        isLoading: provider.isSaving,
+        message: 'Memproses jadwal servis...',
+        child: SafeArea(
+          child: _buildContent(
+            context,
+            provider,
+            vehicles,
+          ),
+        ),
       ),
     );
   }

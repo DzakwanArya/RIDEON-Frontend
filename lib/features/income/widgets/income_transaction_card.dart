@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../shared/widgets/app_card.dart';
+
 import '../models/income_model.dart';
 
 class IncomeTransactionCard extends StatelessWidget {
   final IncomeModel income;
+
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -16,12 +18,12 @@ class IncomeTransactionCard extends StatelessWidget {
     this.onDelete,
   });
 
-  // Format nominal rupiah.
-  static String currency(int amount) {
+  // Menampilkan nominal rupiah.
+  static String currency(num amount) {
     return NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp',
-      decimalDigits: 0,
+      decimalDigits: amount % 1 == 0 ? 0 : 2,
     ).format(amount);
   }
 
@@ -45,14 +47,10 @@ class IncomeTransactionCard extends StatelessWidget {
       return const Color(0xFFEAB308);
     }
 
-    if (name.startsWith('indrive')) {
-      return const Color(0xFF84CC16);
-    }
-
     return const Color(0xFF6366F1);
   }
 
-  // Menentukan icon berdasarkan jenis layanan.
+  // Menentukan icon platform.
   static IconData platformIcon(String platform) {
     if (platform.toLowerCase().contains('food')) {
       return Icons.restaurant_rounded;
@@ -64,9 +62,13 @@ class IncomeTransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
-    final color = platformColor(income.platform);
+    final isDark =
+        theme.brightness == Brightness.dark;
+
+    final color = platformColor(
+      income.platform,
+    );
 
     final incomeColor = isDark
         ? const Color(0xFF86EFAC)
@@ -76,7 +78,8 @@ class IncomeTransactionCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       borderRadius: BorderRadius.circular(24),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
         children: [
           // Informasi platform dan tanggal.
           Row(
@@ -85,11 +88,16 @@ class IncomeTransactionCard extends StatelessWidget {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(17),
+                  color: color.withValues(
+                    alpha: 0.15,
+                  ),
+                  borderRadius:
+                      BorderRadius.circular(17),
                 ),
                 child: Icon(
-                  platformIcon(income.platform),
+                  platformIcon(
+                    income.platform,
+                  ),
                   color: isDark
                       ? color
                       : Color.lerp(
@@ -101,6 +109,7 @@ class IncomeTransactionCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
+
               Expanded(
                 child: Column(
                   crossAxisAlignment:
@@ -108,23 +117,29 @@ class IncomeTransactionCard extends StatelessWidget {
                   children: [
                     Text(
                       income.platform,
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style:
+                          theme.textTheme.titleMedium
+                              ?.copyWith(
+                                fontWeight:
+                                    FontWeight.w800,
+                              ),
                     ),
                     const SizedBox(height: 5),
+
                     Text(
-                      DateFormat('dd/MM/yyyy')
-                          .format(income.date),
-                      style: theme.textTheme.bodySmall,
+                      DateFormat(
+                        'dd/MM/yyyy',
+                      ).format(income.date),
+                      style:
+                          theme.textTheme.bodySmall,
                     ),
                   ],
                 ),
               ),
 
-              // Menu edit dan hapus.
-              if (onEdit != null || onDelete != null)
+              // Menu edit dan hapus transaksi.
+              if (onEdit != null ||
+                  onDelete != null)
                 PopupMenuButton<String>(
                   tooltip: 'Opsi transaksi',
                   icon: const Icon(
@@ -143,12 +158,15 @@ class IncomeTransactionCard extends StatelessWidget {
                         value: 'edit',
                         child: Row(
                           children: [
-                            Icon(Icons.edit_outlined),
+                            Icon(
+                              Icons.edit_outlined,
+                            ),
                             SizedBox(width: 12),
                             Text('Edit'),
                           ],
                         ),
                       ),
+
                     if (onDelete != null)
                       const PopupMenuItem(
                         value: 'delete',
@@ -173,24 +191,29 @@ class IncomeTransactionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
+
           const Divider(),
           const SizedBox(height: 12),
 
-          // Rincian pendapatan dan tip.
+          // Rincian pendapatan order dan tip.
           Row(
             children: [
               Expanded(
                 child: _IncomeDetail(
                   label: 'Pendapatan order',
-                  amount: currency(income.amount),
-                  color: theme.colorScheme.onSurface,
+                  amount:
+                      currency(income.amount),
+                  color:
+                      theme.colorScheme.onSurface,
                 ),
               ),
               const SizedBox(width: 12),
+
               Expanded(
                 child: _IncomeDetail(
                   label: 'Tip customer',
-                  amount: '+${currency(income.tip)}',
+                  amount:
+                      '+${currency(income.tip)}',
                   color: incomeColor,
                 ),
               ),
@@ -198,13 +221,16 @@ class IncomeTransactionCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Total pendapatan transaksi.
+          // Total pendapatan dari backend.
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: incomeColor.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(16),
+              color: incomeColor.withValues(
+                alpha: 0.10,
+              ),
+              borderRadius:
+                  BorderRadius.circular(16),
             ),
             child: Row(
               children: [
@@ -219,6 +245,7 @@ class IncomeTransactionCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
+
                 Flexible(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
@@ -236,18 +263,22 @@ class IncomeTransactionCard extends StatelessWidget {
             ),
           ),
 
-          // Catatan transaksi.
+          // Menampilkan catatan transaksi.
           if (income.notes.trim().isNotEmpty) ...[
             const SizedBox(height: 14),
+
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
               children: [
                 Icon(
                   Icons.notes_rounded,
                   size: 17,
-                  color: theme.colorScheme.onSurfaceVariant,
+                  color: theme
+                      .colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),
+
                 Expanded(
                   child: Text(
                     income.notes,
@@ -279,13 +310,15 @@ class _IncomeDetail extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment:
+          CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 6),
+
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,

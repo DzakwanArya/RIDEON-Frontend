@@ -15,36 +15,84 @@ class ApiEndpoints {
   static const String changePassword = 'profile/password';
 
   // Notification settings
-  static const String notificationSettings = 'settings/notifications';
+  static const String notificationSettings =
+      'settings/notifications';
 
   // Dashboard
   static const String dashboard = 'dashboard';
 
-  // Income Tracker
+  // Income dan customer tip
   static const String incomes = 'incomes';
 
-  static String incomeDetail(int id) => 'incomes/$id';
+  static String incomeDetail(int id) =>
+      '$incomes/${_validateId(id)}';
 
-  // Expense Tracker
+  // Expense
   static const String expenses = 'expenses';
-  static const String expenseCategories = 'expense-categories';
 
-  static String expenseDetail(int id) => 'expenses/$id';
+  static const String expenseCategories =
+      'expense-categories';
 
-  // Vehicle Management
+  static String expenseDetail(int id) =>
+      '$expenses/${_validateId(id)}';
+
+  // Vehicle
   static const String vehicles = 'vehicles';
 
-  static String vehicleDetail(int id) => 'vehicles/$id';
+  static String vehicleDetail(int id) =>
+      '$vehicles/${_validateId(id)}';
 
-  // Service Reminder
-  static const String serviceReminders = 'service-reminders';
+  // Service reminder
+  static const String serviceReminders =
+      'service-reminders';
 
-  static String serviceReminderDetail(int id) => 'service-reminders/$id';
+  static String serviceReminderDetail(int id) =>
+      '$serviceReminders/${_validateId(id)}';
 
-  static String completeService(int id) => 'service-reminders/$id/complete';
+  static String completeService(int id) =>
+      '${serviceReminderDetail(id)}/complete';
 
-  static String serviceHistory(int id) => 'service-reminders/$id/history';
+  static String serviceHistory(int id) =>
+      '${serviceReminderDetail(id)}/history';
 
-  // Financial Reports
+  // Financial report
   static const String reports = 'reports';
+
+  // Endpoint tanpa autentikasi
+  static const Set<String> publicEndpoints = {
+    test,
+    health,
+    register,
+    login,
+  };
+
+  // Endpoint yang sudah tersedia secara lokal
+  static const Set<String> readyEndpoints = {
+    test,
+    health,
+  };
+
+  // Memeriksa kebutuhan autentikasi
+  static bool requiresAuth(String path) {
+    final normalizedPath = path
+        .split('?')
+        .first
+        .replaceFirst(RegExp(r'^/+'), '')
+        .replaceFirst(RegExp(r'/+$'), '');
+
+    return !publicEndpoints.contains(normalizedPath);
+  }
+
+  // Memastikan ID sesuai kontrak backend
+  static int _validateId(int id) {
+    if (id <= 0) {
+      throw ArgumentError.value(
+        id,
+        'id',
+        'ID wajib berupa integer positif.',
+      );
+    }
+
+    return id;
+  }
 }

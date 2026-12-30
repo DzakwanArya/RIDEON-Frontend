@@ -1,26 +1,44 @@
+import 'package:flutter/foundation.dart';
+
 import 'app_environment.dart';
 
+/// Konfigurasi environment aplikasi RIDEON.
 class EnvConfig {
   EnvConfig._();
 
-  // Membaca konfigurasi dari dart-define
+  // Membaca environment berdasarkan build mode.
   static const String _environment = String.fromEnvironment(
     'APP_ENV',
-    defaultValue: 'development',
+    defaultValue: kReleaseMode ? 'production' : 'development',
   );
 
+  // Membaca base URL dari konfigurasi build.
   static const String _apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: '',
   );
 
+  // Identitas aplikasi.
   static const String appName = 'RIDEON';
   static const String appVersion = '1.0.0';
+  static const String apiVersion = 'v1';
 
-  // Mengambil environment aktif
+  // API production Railway.
+  static const String productionBaseUrl =
+      'https://rideon-backend-production.up.railway.app/api/v1/';
+
+  // API pengembangan lokal.
+  static const String localBaseUrl = 'http://127.0.0.1:8000/api/v1/';
+
+  // API backend lokal untuk Android Emulator.
+  static const String emulatorBaseUrl = 'http://10.0.2.2:8000/api/v1/';
+
+  // Mengambil environment aktif.
   static AppEnvironment get environment {
     return parseEnvironment(_environment);
   }
+
+  static bool get isRelease => kReleaseMode;
 
   static bool get isDevelopment => environment == AppEnvironment.development;
 
@@ -28,15 +46,15 @@ class EnvConfig {
 
   static bool get isProduction => environment == AppEnvironment.production;
 
-  // Mengaktifkan logging hanya pada development
-  static bool get enableLogging => isDevelopment;
+  // Logging hanya diizinkan pada debug development.
+  static bool get enableLogging => kDebugMode && isDevelopment;
 
-  // Mengambil alamat backend aktif
+  // Mengambil base URL API aktif.
   static String get apiBaseUrl {
     return resolveBaseUrl(environment: environment, configuredUrl: _apiBaseUrl);
   }
 
-  // Mengubah string menjadi enum environment
+  // Mengubah konfigurasi menjadi enum environment.
   static AppEnvironment parseEnvironment(String value) {
     switch (value.toLowerCase().trim()) {
       case 'development':
@@ -53,23 +71,25 @@ class EnvConfig {
     }
   }
 
-  // Memvalidasi dan merapikan alamat backend
+  // Menentukan base URL berdasarkan environment.
   static String resolveBaseUrl({
     required AppEnvironment environment,
     required String configuredUrl,
   }) {
     var url = configuredUrl.trim();
 
+    // Menggunakan production API jika tidak ada override.
     if (url.isEmpty) {
-      if (environment == AppEnvironment.development) {
-        url = 'http://10.0.2.2:8000/api/v1/';
-      } else {
-        throw StateError('API_BASE_URL wajib diisi untuk ${environment.name}.');
+      if (environment == AppEnvironment.staging) {
+        throw StateError('API_BASE_URL staging belum tersedia.');
       }
+
+      url = productionBaseUrl;
     }
 
     final uri = Uri.tryParse(url);
 
+    // Memvalidasi struktur URL backend.
     if (uri == null ||
         !uri.hasAuthority ||
         uri.host.isEmpty ||
@@ -80,17 +100,29 @@ class EnvConfig {
       throw ArgumentError('API_BASE_URL tidak valid.');
     }
 
-    // Staging dan production wajib menggunakan HTTPS
-    if (environment != AppEnvironment.development && uri.scheme != 'https') {
+    // Release, staging, dan production wajib HTTPS.
+    final requiresHttps =
+        kReleaseMode || environment != AppEnvironment.development;
+
+    if (requiresHttps && uri.scheme != 'https') {
+      throw ArgumentError('Konfigurasi API ini wajib menggunakan HTTPS.');
+    }
+
+    // Memastikan prefix API sesuai kontrak.
+    final normalizedPath = uri.path.replaceFirst(RegExp(r'/+$'), '');
+
+    if (normalizedPath != '/api/$apiVersion') {
       throw ArgumentError(
-        'Environment ${environment.name} wajib menggunakan HTTPS.',
+        'API_BASE_URL wajib menggunakan '
+        'prefix /api/$apiVersion.',
       );
     }
 
-    return url.endsWith('/') ? url : '$url/';
+    // Memastikan base URL diakhiri garis miring.
+    return uri.replace(path: '$normalizedPath/').toString();
   }
 
-  // Memastikan konfigurasi valid saat aplikasi dimulai
+  // Memvalidasi konfigurasi saat aplikasi dimulai.
   static void validate() {
     resolveBaseUrl(environment: environment, configuredUrl: _apiBaseUrl);
   }

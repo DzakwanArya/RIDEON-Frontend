@@ -2,15 +2,19 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/storage/user_storage_key.dart';
+
 import '../models/vehicle_model.dart';
 
 class VehicleRepository {
-  static const _storageKey = 'rideon_vehicles';
+  final String _storageKey;
 
-  // Mengambil kendaraan dari penyimpanan lokal.
+  VehicleRepository({int? userId})
+    : _storageKey = UserStorageKey.forUser('vehicles', userId);
+
+  // Mengambil kendaraan pengguna aktif.
   Future<List<VehicleModel>> getAll() async {
-    final preferences =
-        await SharedPreferences.getInstance();
+    final preferences = await SharedPreferences.getInstance();
 
     final rawData = preferences.getString(_storageKey);
 
@@ -21,25 +25,17 @@ class VehicleRepository {
     final decoded = jsonDecode(rawData) as List<dynamic>;
 
     return decoded.map((item) {
-      return VehicleModel.fromJson(
-        Map<String, dynamic>.from(item as Map),
-      );
+      return VehicleModel.fromJson(Map<String, dynamic>.from(item as Map));
     }).toList();
   }
 
-  // Menyimpan kendaraan dan riwayat service.
+  // Menyimpan kendaraan dan riwayat service pengguna.
   Future<void> saveAll(List<VehicleModel> vehicles) async {
-    final preferences =
-        await SharedPreferences.getInstance();
+    final preferences = await SharedPreferences.getInstance();
 
-    final encoded = jsonEncode(
-      vehicles.map((item) => item.toJson()).toList(),
-    );
+    final encoded = jsonEncode(vehicles.map((item) => item.toJson()).toList());
 
-    final success = await preferences.setString(
-      _storageKey,
-      encoded,
-    );
+    final success = await preferences.setString(_storageKey, encoded);
 
     if (!success) {
       throw StateError('Gagal menyimpan kendaraan.');
