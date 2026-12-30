@@ -1,13 +1,13 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../../../core/config/env_config.dart';
 import '../../../core/routes/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_text_field.dart';
+import '../providers/auth_provider.dart';
 import '../utils/auth_validators.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_layout.dart';
@@ -25,35 +25,44 @@ class _LoginPageState extends State<LoginPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  // Membatasi demo login pada development mode.
-  bool get _enableDemoLogin =>
-      kDebugMode && EnvConfig.isDevelopment;
+  // Mengirim permintaan login ke backend
+  Future<void> _login() async {
+    final auth = context.read<AuthProvider>();
 
-  // Memvalidasi form dan menjalankan login sementara.
-  void _login() {
+    if (auth.isLoading) return;
+
     FocusScope.of(context).unfocus();
+
+    auth.clearError();
 
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 
-    TextInput.finishAutofillContext(shouldSave: false);
+    final success = await auth.login(
+      email: _emailController.text.trim(),
+      password: _passwordController.text,
+    );
 
-    // Masuk ke Dashboard tanpa backend saat development.
-    if (_enableDemoLogin) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    if (!mounted) return;
 
-      context.goNamed(AppRoutes.dashboardName);
+    if (success) {
+      TextInput.finishAutofillContext(
+        shouldSave: true,
+      );
+
+      _passwordController.clear();
+
+      // Navigasi otomatis ditambahkan pada tahap route protection
       return;
     }
 
-    // Autentikasi production menunggu integrasi API.
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Layanan autentikasi belum terhubung.',
+            auth.error ?? 'Login gagal.',
           ),
         ),
       );
@@ -68,7 +77,9 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
     final theme = Theme.of(context);
+
     final isDark = theme.brightness == Brightness.dark;
 
     final accentColor = isDark
@@ -80,9 +91,11 @@ class _LoginPageState extends State<LoginPage> {
         onDisposeAction: AutofillContextAction.cancel,
         child: Form(
           key: _formKey,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
+          autovalidateMode:
+              AutovalidateMode.onUserInteraction,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment:
+                CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               const AuthHeader(
@@ -91,9 +104,10 @@ class _LoginPageState extends State<LoginPage> {
                     'Siap produktif lagi hari ini? '
                     'Masuk untuk mengelola penghasilanmu.',
               ),
+
               const SizedBox(height: 32),
 
-              // Input email.
+              // Input email
               AppTextField(
                 label: 'Email',
                 hint: 'Masukkan email kamu',
@@ -104,11 +118,15 @@ class _LoginPageState extends State<LoginPage> {
                 autofillHints: const [
                   AutofillHints.email,
                 ],
+                enabled: !auth.isLoading,
                 validator: AuthValidators.email,
+                errorText: auth.fieldError('email'),
+                onChanged: (_) => auth.clearError(),
               ),
+
               const SizedBox(height: 20),
 
-              // Input password.
+              // Input password
               AppTextField(
                 label: 'Password',
                 hint: 'Masukkan password kamu',
@@ -116,38 +134,84 @@ class _LoginPageState extends State<LoginPage> {
                 prefixIcon: Icons.lock_outline_rounded,
                 isPassword: true,
                 autocorrect: false,
+                enabled: !auth.isLoading,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [
                   AutofillHints.password,
                 ],
                 validator: AuthValidators.loginPassword,
+                errorText: auth.fieldError('password'),
+                onChanged: (_) => auth.clearError(),
                 onFieldSubmitted: (_) => _login(),
               ),
+
+              // Pesan kesalahan autentikasi
+              if (auth.hasError) ...[
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: theme.colorScheme
+                            .onErrorContainer,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          auth.error!,
+                          style: TextStyle(
+                            color: theme.colorScheme
+                                .onErrorContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
               const SizedBox(height: 28),
 
-              // Tombol masuk.
+              // Tombol login
               AppButton(
                 label: 'Masuk',
                 icon: Icons.login_rounded,
+                isLoading: auth.isLoading,
+                loadingLabel: 'Sedang masuk...',
+                isDisabled: auth.isAuthenticated,
                 onPressed: _login,
               ),
+
               const SizedBox(height: 28),
 
-              // Navigasi menuju pendaftaran.
+              // Navigasi menuju registrasi
               Wrap(
                 alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
+                crossAxisAlignment:
+                    WrapCrossAlignment.center,
                 children: [
                   Text(
                     'Belum punya akun?',
                     style: theme.textTheme.bodyMedium,
                   ),
                   TextButton(
-                    onPressed: () {
-                      context.pushNamed(
-                        AppRoutes.registerName,
-                      );
-                    },
+                    onPressed: auth.isLoading
+                        ? null
+                        : () {
+                            auth.clearError();
+
+                            context.pushNamed(
+                              AppRoutes.registerName,
+                            );
+                          },
                     child: Text(
                       'Daftar',
                       style: TextStyle(
@@ -158,27 +222,14 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ],
               ),
+
               const SizedBox(height: 20),
 
-              // Informasi branding.
               Text(
                 'Kelola penghasilan. Kendalikan pengeluaran.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall,
               ),
-
-              // Informasi login sementara.
-              if (_enableDemoLogin) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'Development Mode • Demo Login',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: accentColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
             ],
           ),
         ),

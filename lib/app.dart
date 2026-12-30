@@ -6,6 +6,8 @@ import 'core/routes/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
 
+import 'features/auth/providers/auth_provider.dart';
+
 /// Widget utama aplikasi RIDEON.
 class RideonApp extends StatefulWidget {
   const RideonApp({super.key});
@@ -15,8 +17,17 @@ class RideonApp extends StatefulWidget {
 }
 
 class _RideonAppState extends State<RideonApp> {
-  // Menyimpan router agar tidak dibuat ulang saat tema berubah
-  late final GoRouter _router = AppRouter.createRouter();
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Menghubungkan router dengan status autentikasi.
+    _router = AppRouter.createRouter(
+      authProvider: context.read<AuthProvider>(),
+    );
+  }
 
   @override
   void dispose() {
@@ -26,21 +37,20 @@ class _RideonAppState extends State<RideonApp> {
 
   @override
   Widget build(BuildContext context) {
-    // Mengambil preferensi tema pengguna
     final themeProvider = context.watch<ThemeProvider>();
 
     return MaterialApp.router(
       title: 'RIDEON',
       debugShowCheckedModeBanner: false,
 
-      // Konfigurasi routing aplikasi
+      // Konfigurasi navigasi aplikasi.
       routerConfig: _router,
 
-      // Menggunakan Design System RIDEON
+      // Design System RIDEON.
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
 
-      // Mengikuti preferensi tema pengguna
+      // Mengikuti preferensi tema pengguna.
       themeMode: themeProvider.themeMode,
     );
   }

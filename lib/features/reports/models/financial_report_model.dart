@@ -12,18 +12,21 @@ extension ReportPeriodExtension on ReportPeriod {
     switch (this) {
       case ReportPeriod.daily:
         return 'Harian';
+
       case ReportPeriod.weekly:
         return 'Mingguan';
+
       case ReportPeriod.monthly:
         return 'Bulanan';
     }
   }
 }
 
+// Model data grafik keuangan.
 class ReportChartPoint {
   final String label;
-  final int income;
-  final int expense;
+  final num income;
+  final num expense;
 
   const ReportChartPoint({
     required this.label,
@@ -35,6 +38,7 @@ class ReportChartPoint {
 class FinancialReportModel {
   final DateTime startDate;
   final DateTime endDate;
+
   final List<IncomeModel> incomes;
   final List<ExpenseModel> expenses;
 
@@ -45,6 +49,15 @@ class FinancialReportModel {
     required this.expenses,
   });
 
+  // Mengambil tanggal tanpa informasi waktu.
+  static DateTime _dateOnly(DateTime date) {
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+    );
+  }
+
   // Menentukan rentang periode laporan.
   factory FinancialReportModel.fromTransactions({
     required List<IncomeModel> incomes,
@@ -52,11 +65,7 @@ class FinancialReportModel {
     required ReportPeriod period,
     required DateTime selectedDate,
   }) {
-    final date = DateTime(
-      selectedDate.year,
-      selectedDate.month,
-      selectedDate.day,
-    );
+    final date = _dateOnly(selectedDate);
 
     late DateTime start;
     late DateTime end;
@@ -86,17 +95,27 @@ class FinancialReportModel {
         break;
 
       case ReportPeriod.monthly:
-        start = DateTime(date.year, date.month, 1);
-        end = DateTime(date.year, date.month + 1, 1);
+        start = DateTime(
+          date.year,
+          date.month,
+          1,
+        );
+
+        end = DateTime(
+          date.year,
+          date.month + 1,
+          1,
+        );
         break;
     }
 
-    // Memfilter transaksi sesuai periode.
+    // Memfilter transaksi pada periode aktif.
     bool isWithinPeriod(DateTime value) {
-      final local = value.toLocal();
+      final transactionDate =
+          _dateOnly(value);
 
-      return !local.isBefore(start) &&
-          local.isBefore(end);
+      return !transactionDate.isBefore(start) &&
+          transactionDate.isBefore(end);
     }
 
     return FinancialReportModel(
@@ -115,86 +134,161 @@ class FinancialReportModel {
     );
   }
 
-  // Menghitung ringkasan keuangan.
-  int get totalIncome => incomes.fold<int>(
-        0,
-        (total, item) => total + item.amount,
+  // Menghitung pendapatan order.
+  int get incomeMinorUnits {
+    return incomes.fold<int>(
+      0,
+      (sum, item) =>
+          sum + item.amountMinorUnits,
+    );
+  }
+
+  // Menghitung tip customer.
+  int get tipMinorUnits {
+    return incomes.fold<int>(
+      0,
+      (sum, item) =>
+          sum + item.tipMinorUnits,
+    );
+  }
+
+  // Menghitung total pemasukan.
+  int get revenueMinorUnits {
+    return incomes.fold<int>(
+      0,
+      (sum, item) =>
+          sum + item.totalMinorUnits,
+    );
+  }
+
+  // Menghitung seluruh pengeluaran.
+  int get expenseMinorUnits {
+    return expenses.fold<int>(
+      0,
+      (sum, item) =>
+          sum + item.amountMinorUnits,
+    );
+  }
+
+  num get totalIncome =>
+      IncomeModel.rupiahFromMinorUnits(
+        incomeMinorUnits,
       );
 
-  int get totalTips => incomes.fold<int>(
-        0,
-        (total, item) => total + item.tip,
+  num get totalTips =>
+      IncomeModel.rupiahFromMinorUnits(
+        tipMinorUnits,
       );
 
-  int get totalRevenue => totalIncome + totalTips;
-
-  int get totalExpense => expenses.fold<int>(
-        0,
-        (total, item) => total + item.amount,
+  num get totalRevenue =>
+      IncomeModel.rupiahFromMinorUnits(
+        revenueMinorUnits,
       );
 
-  int get netIncome => totalRevenue - totalExpense;
+  num get totalExpense =>
+      ExpenseModel.rupiahFromMinorUnits(
+        expenseMinorUnits,
+      );
+
+  // Menghitung saldo bersih secara presisi.
+  num get netIncome =>
+      IncomeModel.rupiahFromMinorUnits(
+        revenueMinorUnits -
+            expenseMinorUnits,
+      );
 
   int get totalTransactions =>
       incomes.length + expenses.length;
 
   bool get isEmpty =>
-      incomes.isEmpty && expenses.isEmpty;
+      incomes.isEmpty &&
+      expenses.isEmpty;
 
+  // Menghitung persentase margin.
   double get profitMargin {
-    if (totalRevenue == 0) return 0;
+    if (revenueMinorUnits == 0) {
+      return 0;
+    }
 
-    return netIncome / totalRevenue * 100;
+    return (revenueMinorUnits -
+                expenseMinorUnits) /
+            revenueMinorUnits *
+        100;
   }
 
   DateTime get lastDate => DateTime(
-        endDate.year,
-        endDate.month,
-        endDate.day - 1,
-      );
+    endDate.year,
+    endDate.month,
+    endDate.day - 1,
+  );
 
-  // Mengelompokkan pengeluaran berdasarkan kategori.
-  Map<String, int> get expenseByCategory {
+  // Mengelompokkan pengeluaran per kategori.
+  Map<String, int> get expenseByCategoryMinorUnits {
     final result = <String, int>{};
 
     for (final item in expenses) {
       result.update(
         item.category,
-        (value) => value + item.amount,
-        ifAbsent: () => item.amount,
+        (value) =>
+            value + item.amountMinorUnits,
+        ifAbsent: () =>
+            item.amountMinorUnits,
       );
     }
 
     return _sortMap(result);
   }
 
-  // Mengelompokkan pemasukan berdasarkan platform.
-  Map<String, int> get incomeByPlatform {
+  // Mengubah nominal kategori untuk kebutuhan tampilan.
+  Map<String, num> get expenseByCategory {
+    return expenseByCategoryMinorUnits.map(
+      (key, value) => MapEntry(
+        key,
+        ExpenseModel.rupiahFromMinorUnits(
+          value,
+        ),
+      ),
+    );
+  }
+
+  // Mengelompokkan pemasukan per platform.
+  Map<String, num> get incomeByPlatform {
     final result = <String, int>{};
 
     for (final item in incomes) {
       result.update(
         item.platform,
-        (value) => value + item.total,
-        ifAbsent: () => item.total,
+        (value) =>
+            value + item.totalMinorUnits,
+        ifAbsent: () =>
+            item.totalMinorUnits,
       );
     }
 
-    return _sortMap(result);
+    return _sortMap(result).map(
+      (key, value) => MapEntry(
+        key,
+        IncomeModel.rupiahFromMinorUnits(
+          value,
+        ),
+      ),
+    );
   }
 
+  // Mengurutkan kategori berdasarkan nominal.
   Map<String, int> _sortMap(
     Map<String, int> source,
   ) {
     final entries = source.entries.toList()
       ..sort(
-        (a, b) => b.value.compareTo(a.value),
+        (a, b) =>
+            b.value.compareTo(a.value),
       );
 
     return Map.fromEntries(entries);
   }
 
-  // Membuat data grafik arus keuangan.
+  // Menyiapkan grafik arus keuangan.
   List<ReportChartPoint> chartPoints(
     ReportPeriod period,
   ) {
@@ -229,24 +323,28 @@ class FinancialReportModel {
         current.day + 1,
       );
 
+      // Menghitung pendapatan harian.
       final income = incomes.where((item) {
-        final date = item.date.toLocal();
+        final date = _dateOnly(item.date);
 
         return !date.isBefore(current) &&
             date.isBefore(next);
       }).fold<int>(
         0,
-        (total, item) => total + item.total,
+        (total, item) =>
+            total + item.totalMinorUnits,
       );
 
+      // Menghitung pengeluaran harian.
       final expense = expenses.where((item) {
-        final date = item.date.toLocal();
+        final date = _dateOnly(item.date);
 
         return !date.isBefore(current) &&
             date.isBefore(next);
       }).fold<int>(
         0,
-        (total, item) => total + item.amount,
+        (total, item) =>
+            total + item.amountMinorUnits,
       );
 
       result.add(
@@ -254,8 +352,16 @@ class FinancialReportModel {
           label: period == ReportPeriod.weekly
               ? weekdays[current.weekday - 1]
               : current.day.toString(),
-          income: income,
-          expense: expense,
+
+          income:
+              IncomeModel.rupiahFromMinorUnits(
+                income,
+              ),
+
+          expense:
+              ExpenseModel.rupiahFromMinorUnits(
+                expense,
+              ),
         ),
       );
 

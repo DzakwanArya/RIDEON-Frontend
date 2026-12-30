@@ -1,11 +1,14 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
+import '../../../core/utils/money.dart';
+import '../../../core/utils/money_formatter.dart';
 
 import '../../../shared/widgets/app_card.dart';
 
+/// Grafik pengeluaran berdasarkan kategori.
 class ReportExpenseChart extends StatefulWidget {
-  final Map<String, int> categories;
+  final Map<String, Money> categories;
 
   const ReportExpenseChart({
     super.key,
@@ -19,7 +22,7 @@ class ReportExpenseChart extends StatefulWidget {
 
 class _ReportExpenseChartState
     extends State<ReportExpenseChart> {
-  int _selectedIndex = -1;
+  String? _selectedCategory;
 
   static const _colors = [
     Color(0xFF22C55E),
@@ -32,27 +35,9 @@ class _ReportExpenseChartState
     Color(0xFF94A3B8),
   ];
 
-  String _currency(int value) {
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp',
-      decimalDigits: 0,
-    ).format(value);
-  }
-
+  // Menentukan warna kategori.
   Color _getColor(int index) {
     return _colors[index % _colors.length];
-  }
-
-  @override
-  void didUpdateWidget(
-    covariant ReportExpenseChart oldWidget,
-  ) {
-    super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.categories != widget.categories) {
-      _selectedIndex = -1;
-    }
   }
 
   @override
@@ -60,31 +45,43 @@ class _ReportExpenseChartState
     final theme = Theme.of(context);
 
     final entries = widget.categories.entries
-        .where((item) => item.value > 0)
+        .where(
+          (item) => item.value.isPositive,
+        )
         .toList();
 
-    final total = entries.fold<int>(
-      0,
+    final total = entries.fold<Money>(
+      Money.zero,
       (sum, item) => sum + item.value,
     );
 
+    final selectedAmount =
+        widget.categories[_selectedCategory];
+
+    final hasSelected =
+        selectedAmount != null &&
+        selectedAmount.isPositive;
+
     return AppCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
         children: [
           Text(
             'Kategori pengeluaran',
-            style: theme.textTheme.titleLarge?.copyWith(
+            style:
+                theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            'Ketahui pengeluaran terbesarmu.',
+            'Rincian transaksi pada periode laporan.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 24),
 
+          // Menampilkan kondisi tanpa pengeluaran.
           if (entries.isEmpty)
             const SizedBox(
               height: 160,
@@ -103,7 +100,7 @@ class _ReportExpenseChartState
               ),
             )
           else ...[
-            // Diagram kategori pengeluaran.
+            // Diagram pengeluaran per kategori.
             SizedBox(
               height: 220,
               child: Stack(
@@ -126,9 +123,10 @@ class _ReportExpenseChartState
                                 index == null ||
                                 index < 0 ||
                                 index >= entries.length) {
-                              _selectedIndex = -1;
+                              _selectedCategory = null;
                             } else {
-                              _selectedIndex = index;
+                              _selectedCategory =
+                                  entries[index].key;
                             }
                           });
                         },
@@ -137,12 +135,13 @@ class _ReportExpenseChartState
                         entries.length,
                         (index) {
                           final item = entries[index];
+
                           final selected =
-                              index == _selectedIndex;
+                              item.key == _selectedCategory;
 
                           return PieChartSectionData(
                             color: _getColor(index),
-                            value: item.value.toDouble(),
+                            value: item.value.rupiah,
                             radius: selected ? 36 : 28,
                             showTitle: false,
                           );
@@ -151,7 +150,7 @@ class _ReportExpenseChartState
                     ),
                   ),
 
-                  // Nominal pada bagian tengah diagram.
+                  // Menampilkan nominal kategori terpilih.
                   IgnorePointer(
                     child: SizedBox(
                       width: 115,
@@ -159,8 +158,8 @@ class _ReportExpenseChartState
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            _selectedIndex >= 0
-                                ? entries[_selectedIndex].key
+                            hasSelected
+                                ? _selectedCategory!
                                 : 'Total',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall,
@@ -169,13 +168,13 @@ class _ReportExpenseChartState
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              _currency(
-                                _selectedIndex >= 0
-                                    ? entries[_selectedIndex].value
+                              MoneyFormatter.currency(
+                                hasSelected
+                                    ? selectedAmount
                                     : total,
                               ),
-                              style: theme.textTheme.titleMedium
-                                  ?.copyWith(
+                              style:
+                                  theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -189,71 +188,89 @@ class _ReportExpenseChartState
             ),
             const SizedBox(height: 24),
 
-            // Rincian setiap kategori.
-            ...List.generate(entries.length, (index) {
-              final item = entries[index];
-              final percentage = item.value / total;
+            // Rincian nominal setiap kategori.
+            ...List.generate(
+              entries.length,
+              (index) {
+                final item = entries[index];
 
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 20),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: _getColor(index),
-                            borderRadius:
-                                BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            item.key,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          _currency(item.value),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius:
-                                BorderRadius.circular(10),
-                            child: LinearProgressIndicator(
-                              value: percentage,
-                              minHeight: 7,
+                final percentage =
+                    total.isZero
+                        ? 0.0
+                        : (item.value.minorUnits /
+                                total.minorUnits)
+                            .clamp(0.0, 1.0)
+                            .toDouble();
+
+                return Padding(
+                  padding:
+                      const EdgeInsets.only(bottom: 20),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
                               color: _getColor(index),
-                              backgroundColor:
-                                  _getColor(index)
-                                      .withValues(alpha: 0.12),
+                              borderRadius:
+                                  BorderRadius.circular(4),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          '${(percentage * 100).toStringAsFixed(1)}%',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              item.key,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              MoneyFormatter.currency(
+                                item.value,
+                              ),
+                              textAlign: TextAlign.end,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius:
+                                  BorderRadius.circular(10),
+                              child: LinearProgressIndicator(
+                                value: percentage,
+                                minHeight: 7,
+                                color: _getColor(index),
+                                backgroundColor:
+                                    _getColor(index)
+                                        .withValues(alpha: 0.12),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            '${(percentage * 100).toStringAsFixed(1)}%',
+                            style:
+                                theme.textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ],
         ],
       ),

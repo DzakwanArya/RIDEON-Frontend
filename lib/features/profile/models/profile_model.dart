@@ -10,10 +10,7 @@ class ProfileModel {
   });
 
   // Profil sementara sebelum integrasi backend.
-  static const empty = ProfileModel(
-    name: 'Driver RIDEON',
-    email: '',
-  );
+  static const empty = ProfileModel(name: 'Driver RIDEON', email: '');
 
   // Membuat inisial untuk avatar.
   String get initials {
@@ -25,8 +22,7 @@ class ProfileModel {
       return words.first[0].toUpperCase();
     }
 
-    return '${words.first[0]}${words.last[0]}'
-        .toUpperCase();
+    return '${words.first[0]}${words.last[0]}'.toUpperCase();
   }
 
   String get firstName {
@@ -36,11 +32,7 @@ class ProfileModel {
   }
 
   // Memperbarui informasi profil.
-  ProfileModel copyWith({
-    String? name,
-    String? email,
-    String? phone,
-  }) {
+  ProfileModel copyWith({String? name, String? email, String? phone}) {
     return ProfileModel(
       name: name ?? this.name,
       email: email ?? this.email,
@@ -48,9 +40,7 @@ class ProfileModel {
     );
   }
 
-  factory ProfileModel.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory ProfileModel.fromJson(Map<String, dynamic> json) {
     return ProfileModel(
       name: json['name'] as String? ?? 'Driver RIDEON',
       email: json['email'] as String? ?? '',
@@ -59,10 +49,6 @@ class ProfileModel {
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'name': name,
-      'email': email,
-      'phone': phone,
-    };
+    return {'name': name, 'email': email, 'phone': phone};
   }
 }

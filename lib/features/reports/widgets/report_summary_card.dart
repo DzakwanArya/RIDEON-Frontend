@@ -1,33 +1,32 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
+import '../../../core/utils/money.dart';
+import '../../../core/utils/money_formatter.dart';
 
 import '../../../shared/widgets/app_card.dart';
-import '../models/financial_report_model.dart';
 
+import '../dto/financial_report_dto.dart';
+
+/// Kartu ringkasan laporan keuangan dari backend.
 class ReportSummaryCard extends StatelessWidget {
-  final FinancialReportModel report;
+  final FinancialReportDto report;
+  final int? transactionCount;
 
   const ReportSummaryCard({
     super.key,
     required this.report,
+    this.transactionCount,
   });
 
-  String _currency(int amount) {
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp',
-      decimalDigits: 0,
-    ).format(amount);
-  }
-
-  // Menampilkan ringkasan saldo.
+  // Menampilkan informasi pemasukan dan pengeluaran.
   Widget _balanceItem(
     String label,
-    int amount,
+    Money amount,
     IconData icon,
   ) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment:
+          CrossAxisAlignment.start,
       children: [
         Icon(
           icon,
@@ -47,7 +46,7 @@ class ReportSummaryCard extends StatelessWidget {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(
-            _currency(amount),
+            MoneyFormatter.currency(amount),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 18,
@@ -59,26 +58,28 @@ class ReportSummaryCard extends StatelessWidget {
     );
   }
 
-  // Menampilkan kartu statistik.
+  // Membuat kartu statistik laporan.
   Widget _summaryItem(
-    BuildContext context,
-    String label,
-    String value,
-    IconData icon,
-    Color color,
-  ) {
+    BuildContext context, {
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color color,
+  }) {
     final theme = Theme.of(context);
 
     return AppCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
         children: [
           Container(
             width: 44,
             height: 44,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius:
+                  BorderRadius.circular(14),
             ),
             child: Icon(
               icon,
@@ -97,7 +98,8 @@ class ReportSummaryCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: theme.textTheme.titleLarge?.copyWith(
+              style:
+                  theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -110,12 +112,16 @@ class ReportSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isProfit = report.netIncome >= 0;
-    final isDark = theme.brightness == Brightness.dark;
+
+    final isProfit =
+        !report.netIncome.isNegative;
+
+    final isDark =
+        theme.brightness == Brightness.dark;
 
     return Column(
       children: [
-        // Kartu penghasilan bersih.
+        // Kartu pendapatan bersih.
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(24),
@@ -133,16 +139,18 @@ class ReportSummaryCard extends StatelessWidget {
                       Color(0xFF991B1B),
                     ],
             ),
-            borderRadius: BorderRadius.circular(28),
+            borderRadius:
+                BorderRadius.circular(28),
           ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment:
+                CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   const Expanded(
                     child: Text(
-                      'Penghasilan bersih',
+                      'Pendapatan bersih',
                       style: TextStyle(
                         color: Colors.white70,
                       ),
@@ -158,57 +166,83 @@ class ReportSummaryCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
+
+              // Nominal asli dari backend.
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  _currency(report.netIncome),
-                  style: theme.textTheme.headlineLarge
-                      ?.copyWith(
+                  MoneyFormatter.currency(
+                    report.netIncome,
+                  ),
+                  style:
+                      theme.textTheme.headlineLarge?.copyWith(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
               const SizedBox(height: 10),
+
               Text(
-                report.totalRevenue == 0
+                report.totalIncome.isZero
                     ? 'Margin belum tersedia'
-                    : 'Margin keuntungan '
+                    : 'Margin bersih '
                         '${report.profitMargin.toStringAsFixed(1)}%',
                 style: const TextStyle(
                   color: Colors.white70,
                 ),
               ),
               const SizedBox(height: 20),
-              const Divider(color: Colors.white24),
+              const Divider(
+                color: Colors.white24,
+              ),
               const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _balanceItem(
-                      'Pemasukan',
-                      report.totalRevenue,
-                      Icons.arrow_downward_rounded,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _balanceItem(
-                      'Pengeluaran',
-                      report.totalExpense,
-                      Icons.arrow_upward_rounded,
-                    ),
-                  ),
-                ],
+
+              // Ringkasan pemasukan dan pengeluaran.
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final income = _balanceItem(
+                    'Pemasukan',
+                    report.totalIncome,
+                    Icons.arrow_downward_rounded,
+                  );
+
+                  final expense = _balanceItem(
+                    'Pengeluaran',
+                    report.totalExpense,
+                    Icons.arrow_upward_rounded,
+                  );
+
+                  if (constraints.maxWidth < 260) {
+                    return Column(
+                      crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                      children: [
+                        income,
+                        const SizedBox(height: 16),
+                        expense,
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: income),
+                      const SizedBox(width: 12),
+                      Expanded(child: expense),
+                    ],
+                  );
+                },
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
 
-        // Grid statistik laporan.
+        // Statistik laporan keuangan.
         LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth >= 300
@@ -223,10 +257,12 @@ class ReportSummaryCard extends StatelessWidget {
                   width: width,
                   child: _summaryItem(
                     context,
-                    'Pendapatan order',
-                    _currency(report.totalIncome),
-                    Icons.trending_up_rounded,
-                    isDark
+                    label: 'Pendapatan order',
+                    value: MoneyFormatter.currency(
+                      report.totalOrderIncome,
+                    ),
+                    icon: Icons.trending_up_rounded,
+                    color: isDark
                         ? const Color(0xFF86EFAC)
                         : const Color(0xFF15803D),
                   ),
@@ -235,10 +271,13 @@ class ReportSummaryCard extends StatelessWidget {
                   width: width,
                   child: _summaryItem(
                     context,
-                    'Tip customer',
-                    _currency(report.totalTips),
-                    Icons.volunteer_activism_outlined,
-                    isDark
+                    label: 'Tip customer',
+                    value: MoneyFormatter.currency(
+                      report.totalTip,
+                    ),
+                    icon:
+                        Icons.volunteer_activism_outlined,
+                    color: isDark
                         ? const Color(0xFF5EEAD4)
                         : const Color(0xFF0F766E),
                   ),
@@ -247,10 +286,12 @@ class ReportSummaryCard extends StatelessWidget {
                   width: width,
                   child: _summaryItem(
                     context,
-                    'Pengeluaran',
-                    _currency(report.totalExpense),
-                    Icons.receipt_long_outlined,
-                    isDark
+                    label: 'Pengeluaran',
+                    value: MoneyFormatter.currency(
+                      report.totalExpense,
+                    ),
+                    icon: Icons.receipt_long_outlined,
+                    color: isDark
                         ? const Color(0xFFC4B5FD)
                         : const Color(0xFF7C3AED),
                   ),
@@ -259,10 +300,12 @@ class ReportSummaryCard extends StatelessWidget {
                   width: width,
                   child: _summaryItem(
                     context,
-                    'Total transaksi',
-                    report.totalTransactions.toString(),
-                    Icons.analytics_outlined,
-                    isDark
+                    label: 'Total transaksi',
+                    value:
+                        transactionCount?.toString() ??
+                        '—',
+                    icon: Icons.analytics_outlined,
+                    color: isDark
                         ? const Color(0xFFFBBF24)
                         : const Color(0xFFB45309),
                   ),

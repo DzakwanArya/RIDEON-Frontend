@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../models/dashboard_summary.dart';
+import '../../../core/utils/money.dart';
+import '../../../core/utils/money_formatter.dart';
 
+import '../dto/dashboard_dto.dart';
+
+/// Kartu saldo Dashboard dari data backend.
 class DashboardBalanceCard extends StatelessWidget {
-  final DashboardSummary summary;
+  final DashboardDto summary;
   final VoidCallback? onTap;
 
   const DashboardBalanceCard({
@@ -14,8 +18,10 @@ class DashboardBalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isProfit = summary.netIncome >= 0;
+    final isProfit =
+        !summary.netIncome.isNegative;
 
+    // Menentukan warna berdasarkan pendapatan bersih.
     final gradientColors = isProfit
         ? const [
             Color(0xFF14532D),
@@ -42,7 +48,8 @@ class DashboardBalanceCard extends StatelessWidget {
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius:
+            BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: Ink(
           decoration: BoxDecoration(
@@ -97,7 +104,7 @@ class DashboardBalanceCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              'TOTAL SALDO HARI INI',
+                              'PENDAPATAN BERSIH HARI INI',
                               style: TextStyle(
                                 color: Colors.white
                                     .withValues(alpha: 0.75),
@@ -126,12 +133,12 @@ class DashboardBalanceCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
 
-                      // Nominal pendapatan bersih.
+                      // Pendapatan bersih dari response backend.
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          DashboardSummary.formatCurrency(
+                          MoneyFormatter.currency(
                             summary.netIncome,
                           ),
                           style: const TextStyle(
@@ -168,21 +175,25 @@ class DashboardBalanceCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 16),
 
-                      // Ringkasan pemasukan dan pengeluaran.
+                      // Total pemasukan dan pengeluaran.
                       LayoutBuilder(
                         builder: (context, constraints) {
                           final income = _BalanceItem(
                             label: 'Pemasukan',
                             amount: summary.totalIncome,
-                            icon: Icons.south_west_rounded,
-                            color: const Color(0xFF86EFAC),
+                            icon:
+                                Icons.south_west_rounded,
+                            color:
+                                const Color(0xFF86EFAC),
                           );
 
                           final expense = _BalanceItem(
                             label: 'Pengeluaran',
-                            amount: summary.expense,
-                            icon: Icons.north_east_rounded,
-                            color: const Color(0xFFDDD6FE),
+                            amount: summary.totalExpense,
+                            icon:
+                                Icons.north_east_rounded,
+                            color:
+                                const Color(0xFFDDD6FE),
                           );
 
                           if (constraints.maxWidth < 260) {
@@ -216,9 +227,10 @@ class DashboardBalanceCard extends StatelessWidget {
   }
 }
 
+/// Item informasi pemasukan atau pengeluaran.
 class _BalanceItem extends StatelessWidget {
   final String label;
-  final int amount;
+  final Money amount;
   final IconData icon;
   final Color color;
 
@@ -238,7 +250,9 @@ class _BalanceItem extends StatelessWidget {
           height: 32,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: 0.12),
+            color: Colors.white.withValues(
+              alpha: 0.12,
+            ),
           ),
           child: Icon(
             icon,
@@ -264,9 +278,7 @@ class _BalanceItem extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  DashboardSummary.formatCurrency(
-                    amount,
-                  ),
+                  MoneyFormatter.currency(amount),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,

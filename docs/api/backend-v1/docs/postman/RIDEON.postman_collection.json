@@ -1,0 +1,3687 @@
+{
+  "info": {
+    "name": "RIDEON REST API v1 - Architecture",
+    "description": "Revisi 1.0.0-architecture | 28 Desember 2026. 35 operasi v1 (2 implemented, 33 draft), 1 operasi /up di luar v1, 4 request verifikasi tambahan (bukan operasi kontrak). Pilih RIDEON Local - Architecture. Jalankan folder 00 - System dan 90 - Architecture Verification saja. DRAFT diblokir secara default, jangan aktifkan sampai diimplementasikan. Production diblokir selama deployment planned. Contoh response merupakan fixture, bukan capture server. Jangan ekspor token/password asli. Baseline Laravel 32/32 PASS dilaporkan BE.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0-architecture",
+    "_postman_id": "5decd80f-da4a-4393-ad66-e5231216fae3"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "resource_id",
+      "value": "1"
+    },
+    {
+      "key": "vehicle_id",
+      "value": "1"
+    },
+    {
+      "key": "category_id",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - System",
+      "item": [
+        {
+          "name": "Laravel Health Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{root_url}}/up",
+              "host": [
+                "{{root_url}}"
+              ],
+              "path": [
+                "up"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "IMPLEMENTED LOCAL — di luar API v1. Body mengikuti Laravel."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Memeriksa health check Laravel tanpa mengasumsikan JSON",
+                  "pm.test(\"HTTP Status 200 OK\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "API Routing Test",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "test"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "IMPLEMENTED LOCAL — public, response mentah."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Memeriksa endpoint routing API v1",
+                  "pm.test(\"01 - HTTP Status 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"02 - JSON Response\", () => pm.response.to.be.json);",
+                  "pm.test(\"03 - API Version And Message\", () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.all.keys(\"message\", \"version\");",
+                  "    pm.expect(body.version).to.eql(\"v1\");",
+                  "    pm.expect(body.message).to.eql(\"RIDEON API v1 is running\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "HTTP 200 - Contoh (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/test",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "test"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "IMPLEMENTED LOCAL — public, response mentah."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"message\": \"RIDEON API v1 is running\",\n  \"version\": \"v1\"\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "System Health Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "IMPLEMENTED LOCAL — public. Contoh 503 berasal dari simulasi; tidak perlu menghentikan MySQL."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Memeriksa health check sesuai API Contract",
+                  "pm.test(\"01 - HTTP Status 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"02 - Content-Type JSON\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\"));",
+                  "pm.test(\"03 - Valid JSON Response\", () => pm.expect(() => pm.response.json()).not.to.throw());",
+                  "pm.test(\"04 - Standard Response Structure\", () => pm.expect(pm.response.json()).to.have.all.keys(\"success\", \"message\", \"data\"));",
+                  "pm.test(\"05 - Success Is True\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test(\"06 - Correct Response Message\", () => pm.expect(pm.response.json().message).to.eql(\"RIDEON API berjalan dengan baik\"));",
+                  "pm.test(\"07 - Health Data Structure\", () => pm.expect(pm.response.json().data).to.have.all.keys(\"status\", \"version\"));",
+                  "pm.test(\"08 - Service Status Is OK\", () => pm.expect(pm.response.json().data.status).to.eql(\"ok\"));",
+                  "pm.test(\"09 - API Version Is V1\", () => pm.expect(pm.response.json().data.version).to.eql(\"v1\"));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "HTTP 200 - Contoh (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/health",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "IMPLEMENTED LOCAL — public. Contoh 503 berasal dari simulasi; tidak perlu menghentikan MySQL."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"RIDEON API berjalan dengan baik\",\n  \"data\": {\n    \"status\": \"ok\",\n    \"version\": \"v1\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "name": "HTTP 503 - Contoh (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/health",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "IMPLEMENTED LOCAL — public. Contoh 503 berasal dari simulasi; tidak perlu menghentikan MySQL."
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Layanan sementara tidak tersedia\",\n  \"data\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ],
+      "description": "Endpoint sistem yang diimplementasikan lokal. GET /up memakai root_url, bukan base_url."
+    },
+    {
+      "name": "01 - Authentication",
+      "item": [
+        {
+          "name": "DRAFT - Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Samshi\",\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\",\n  \"password_confirmation\": \"{{test_password}}\",\n  \"device_name\": \"RIDEON Android\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "if (pm.response.code === 201) {",
+                  "  const token = pm.response.json().data?.token;",
+                  "  // Simpan token hanya pada environment aktif (jangan share nilai).",
+                  "  if (token && pm.environment.name) pm.environment.set(\"token\", token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/register",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "register"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Samshi\",\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\",\n  \"password_confirmation\": \"{{test_password}}\",\n  \"device_name\": \"RIDEON Android\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"user\": {\n      \"id\": 1,\n      \"name\": \"Samshi\",\n      \"email\": \"driver@example.com\"\n    },\n    \"token\": \"PLACEHOLDER_NOT_A_REAL_TOKEN\",\n    \"token_type\": \"Bearer\",\n    \"expires_at\": \"2027-01-21T21:00:00+07:00\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\",\n  \"device_name\": \"RIDEON Android\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "if (pm.response.code === 200) {",
+                  "  const token = pm.response.json().data?.token;",
+                  "  // Simpan token hanya pada environment aktif (jangan share nilai).",
+                  "  if (token && pm.environment.name) pm.environment.set(\"token\", token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/login",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "login"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\",\n  \"device_name\": \"RIDEON Android\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"user\": {\n      \"id\": 1,\n      \"name\": \"Samshi\",\n      \"email\": \"driver@example.com\"\n    },\n    \"token\": \"PLACEHOLDER_NOT_A_REAL_TOKEN\",\n    \"token_type\": \"Bearer\",\n    \"expires_at\": \"2027-01-21T21:00:00+07:00\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "if (pm.response.code === 200) pm.environment.unset(\"token\");"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/auth/logout",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "auth",
+                    "logout"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ],
+      "description": "Seluruh request dalam folder ini DRAFT; belum tersedia pada backend. Jangan jalankan sebelum implementasi disetujui.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cegah request bisnis draft berjalan tanpa persetujuan",
+              "if (pm.environment.get(\"allow_draft_requests\") !== \"true\") {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Profile & Settings",
+      "item": [
+        {
+          "name": "DRAFT - Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"Samshi\",\n    \"email\": \"driver@example.com\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Samshi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Samshi\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"name\": \"Samshi\",\n    \"email\": \"driver@example.com\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Change Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/profile/password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "profile",
+                "password"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"{{test_password}}\",\n  \"password\": \"{{test_password}}\",\n  \"password_confirmation\": \"{{test_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/profile/password",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "profile",
+                    "password"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"current_password\": \"{{test_password}}\",\n  \"password\": \"{{test_password}}\",\n  \"password_confirmation\": \"{{test_password}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Get Notification Settings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/settings/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings",
+                "notifications"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/settings/notifications",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "notifications"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"service_reminder_enabled\": true,\n    \"remind_before_days\": 7\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Update Notification Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/settings/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "settings",
+                "notifications"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service_reminder_enabled\": true,\n  \"remind_before_days\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/settings/notifications",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "settings",
+                    "notifications"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"service_reminder_enabled\": true,\n  \"remind_before_days\": 7\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"service_reminder_enabled\": true,\n    \"remind_before_days\": 7\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ],
+      "description": "Seluruh request dalam folder ini DRAFT; belum tersedia pada backend. Jangan jalankan sebelum implementasi disetujui.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cegah request bisnis draft berjalan tanpa persetujuan",
+              "if (pm.environment.get(\"allow_draft_requests\") !== \"true\") {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Dashboard",
+      "item": [
+        {
+          "name": "DRAFT - Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "dashboard"
+              ],
+              "query": [
+                {
+                  "key": "start_date",
+                  "value": "2026-12-22",
+                  "disabled": true
+                },
+                {
+                  "key": "end_date",
+                  "value": "2026-12-22",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/dashboard",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "dashboard"
+                  ],
+                  "query": [
+                    {
+                      "key": "start_date",
+                      "value": "2026-12-22",
+                      "disabled": true
+                    },
+                    {
+                      "key": "end_date",
+                      "value": "2026-12-22",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"start_date\": \"2026-12-22\",\n    \"end_date\": \"2026-12-22\",\n    \"total_order_income\": \"150000.00\",\n    \"total_tip\": \"15000.00\",\n    \"total_income\": \"165000.00\",\n    \"total_expense\": \"35000.00\",\n    \"net_income\": \"130000.00\",\n    \"weekly_series\": [\n      {\n        \"date\": \"2026-12-16\",\n        \"total_income\": \"0.00\",\n        \"total_expense\": \"0.00\",\n        \"net_income\": \"0.00\"\n      },\n      {\n        \"date\": \"2026-12-17\",\n        \"total_income\": \"0.00\",\n        \"total_expense\": \"0.00\",\n        \"net_income\": \"0.00\"\n      },\n      {\n        \"date\": \"2026-12-18\",\n        \"total_income\": \"0.00\",\n        \"total_expense\": \"0.00\",\n        \"net_income\": \"0.00\"\n      },\n      {\n        \"date\": \"2026-12-19\",\n        \"total_income\": \"0.00\",\n        \"total_expense\": \"0.00\",\n        \"net_income\": \"0.00\"\n      },\n      {\n        \"date\": \"2026-12-20\",\n        \"total_income\": \"0.00\",\n        \"total_expense\": \"0.00\",\n        \"net_income\": \"0.00\"\n      },\n      {\n        \"date\": \"2026-12-21\",\n        \"total_income\": \"0.00\",\n        \"total_expense\": \"0.00\",\n        \"net_income\": \"0.00\"\n      },\n      {\n        \"date\": \"2026-12-22\",\n        \"total_income\": \"165000.00\",\n        \"total_expense\": \"35000.00\",\n        \"net_income\": \"130000.00\"\n      }\n    ],\n    \"recent_transactions\": [\n      {\n        \"id\": 1,\n        \"type\": \"income\",\n        \"date\": \"2026-12-22\",\n        \"amount\": \"165000.00\",\n        \"description\": \"Catatan contoh\"\n      }\n    ],\n    \"next_service\": null\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ],
+      "description": "Seluruh request dalam folder ini DRAFT; belum tersedia pada backend. Jangan jalankan sebelum implementasi disetujui.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cegah request bisnis draft berjalan tanpa persetujuan",
+              "if (pm.environment.get(\"allow_draft_requests\") !== \"true\") {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Income Tracker",
+      "item": [
+        {
+          "name": "DRAFT - List Income",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incomes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incomes"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "start_date",
+                  "value": "2026-12-22",
+                  "disabled": true
+                },
+                {
+                  "key": "end_date",
+                  "value": "2026-12-22",
+                  "disabled": true
+                },
+                {
+                  "key": "platform",
+                  "value": "shopeefood",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/incomes",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "incomes"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true
+                    },
+                    {
+                      "key": "start_date",
+                      "value": "2026-12-22",
+                      "disabled": true
+                    },
+                    {
+                      "key": "end_date",
+                      "value": "2026-12-22",
+                      "disabled": true
+                    },
+                    {
+                      "key": "platform",
+                      "value": "shopeefood",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Data berhasil diambil\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"platform\": \"shopeefood\",\n      \"order_amount\": \"150000.00\",\n      \"tip_amount\": \"15000.00\",\n      \"income_date\": \"2026-12-22\",\n      \"description\": \"Catatan contoh\",\n      \"total_amount\": \"165000.00\"\n    }\n  ],\n  \"meta\": {\n    \"current_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1,\n    \"last_page\": 1,\n    \"from\": 1,\n    \"to\": 1\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Create Income",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incomes",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incomes"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"platform\": \"shopeefood\",\n  \"order_amount\": \"150000.00\",\n  \"tip_amount\": \"15000.00\",\n  \"income_date\": \"2026-12-22\",\n  \"description\": \"Catatan contoh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/incomes",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "incomes"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"platform\": \"shopeefood\",\n  \"order_amount\": \"150000.00\",\n  \"tip_amount\": \"15000.00\",\n  \"income_date\": \"2026-12-22\",\n  \"description\": \"Catatan contoh\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"platform\": \"shopeefood\",\n    \"order_amount\": \"150000.00\",\n    \"tip_amount\": \"15000.00\",\n    \"income_date\": \"2026-12-22\",\n    \"description\": \"Catatan contoh\",\n    \"total_amount\": \"165000.00\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Get Income",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incomes/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incomes",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/incomes/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "incomes",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"platform\": \"shopeefood\",\n    \"order_amount\": \"150000.00\",\n    \"tip_amount\": \"15000.00\",\n    \"income_date\": \"2026-12-22\",\n    \"description\": \"Catatan contoh\",\n    \"total_amount\": \"165000.00\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Update Income",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incomes/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incomes",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"platform\": \"shopeefood\",\n  \"order_amount\": \"150000.00\",\n  \"tip_amount\": \"15000.00\",\n  \"income_date\": \"2026-12-22\",\n  \"description\": \"Catatan contoh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/incomes/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "incomes",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"platform\": \"shopeefood\",\n  \"order_amount\": \"150000.00\",\n  \"tip_amount\": \"15000.00\",\n  \"income_date\": \"2026-12-22\",\n  \"description\": \"Catatan contoh\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"platform\": \"shopeefood\",\n    \"order_amount\": \"150000.00\",\n    \"tip_amount\": \"15000.00\",\n    \"income_date\": \"2026-12-22\",\n    \"description\": \"Catatan contoh\",\n    \"total_amount\": \"165000.00\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Delete Income",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/incomes/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "incomes",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/incomes/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "incomes",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ],
+      "description": "Seluruh request dalam folder ini DRAFT; belum tersedia pada backend. Jangan jalankan sebelum implementasi disetujui.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cegah request bisnis draft berjalan tanpa persetujuan",
+              "if (pm.environment.get(\"allow_draft_requests\") !== \"true\") {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Expense Tracker",
+      "item": [
+        {
+          "name": "DRAFT - List Expense Categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/expense-categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "expense-categories"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/expense-categories",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "expense-categories"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Data berhasil diambil\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"name\": \"Bensin\",\n      \"slug\": \"fuel\"\n    }\n  ],\n  \"meta\": {\n    \"current_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1,\n    \"last_page\": 1,\n    \"from\": 1,\n    \"to\": 1\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - List Expense",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/expenses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "expenses"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "start_date",
+                  "value": "2026-12-22",
+                  "disabled": true
+                },
+                {
+                  "key": "end_date",
+                  "value": "2026-12-22",
+                  "disabled": true
+                },
+                {
+                  "key": "category_id",
+                  "value": "1",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/expenses",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "expenses"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true
+                    },
+                    {
+                      "key": "start_date",
+                      "value": "2026-12-22",
+                      "disabled": true
+                    },
+                    {
+                      "key": "end_date",
+                      "value": "2026-12-22",
+                      "disabled": true
+                    },
+                    {
+                      "key": "category_id",
+                      "value": "1",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Data berhasil diambil\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"category_id\": 1,\n      \"amount\": \"35000.00\",\n      \"expense_date\": \"2026-12-22\",\n      \"description\": \"Catatan contoh\",\n      \"category\": {\n        \"id\": 1,\n        \"name\": \"Bensin\",\n        \"slug\": \"fuel\"\n      }\n    }\n  ],\n  \"meta\": {\n    \"current_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1,\n    \"last_page\": 1,\n    \"from\": 1,\n    \"to\": 1\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Create Expense",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/expenses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "expenses"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"amount\": \"35000.00\",\n  \"expense_date\": \"2026-12-22\",\n  \"description\": \"Catatan contoh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/expenses",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "expenses"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category_id\": 1,\n  \"amount\": \"35000.00\",\n  \"expense_date\": \"2026-12-22\",\n  \"description\": \"Catatan contoh\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"category_id\": 1,\n    \"amount\": \"35000.00\",\n    \"expense_date\": \"2026-12-22\",\n    \"description\": \"Catatan contoh\",\n    \"category\": {\n      \"id\": 1,\n      \"name\": \"Bensin\",\n      \"slug\": \"fuel\"\n    }\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Get Expense",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/expenses/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "expenses",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/expenses/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "expenses",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"category_id\": 1,\n    \"amount\": \"35000.00\",\n    \"expense_date\": \"2026-12-22\",\n    \"description\": \"Catatan contoh\",\n    \"category\": {\n      \"id\": 1,\n      \"name\": \"Bensin\",\n      \"slug\": \"fuel\"\n    }\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Update Expense",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/expenses/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "expenses",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"amount\": \"35000.00\",\n  \"expense_date\": \"2026-12-22\",\n  \"description\": \"Catatan contoh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/expenses/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "expenses",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"category_id\": 1,\n  \"amount\": \"35000.00\",\n  \"expense_date\": \"2026-12-22\",\n  \"description\": \"Catatan contoh\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"category_id\": 1,\n    \"amount\": \"35000.00\",\n    \"expense_date\": \"2026-12-22\",\n    \"description\": \"Catatan contoh\",\n    \"category\": {\n      \"id\": 1,\n      \"name\": \"Bensin\",\n      \"slug\": \"fuel\"\n    }\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Delete Expense",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/expenses/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "expenses",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/expenses/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "expenses",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ],
+      "description": "Seluruh request dalam folder ini DRAFT; belum tersedia pada backend. Jangan jalankan sebelum implementasi disetujui.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cegah request bisnis draft berjalan tanpa persetujuan",
+              "if (pm.environment.get(\"allow_draft_requests\") !== \"true\") {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Vehicle Management",
+      "item": [
+        {
+          "name": "DRAFT - List Vehicle",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vehicles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vehicles"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/vehicles",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vehicles"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Data berhasil diambil\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"brand\": \"Honda\",\n      \"model\": \"Beat\",\n      \"plate_number\": \"D 0000 XX\",\n      \"production_year\": 2023\n    }\n  ],\n  \"meta\": {\n    \"current_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1,\n    \"last_page\": 1,\n    \"from\": 1,\n    \"to\": 1\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Create Vehicle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vehicles",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vehicles"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"brand\": \"Honda\",\n  \"model\": \"Beat\",\n  \"plate_number\": \"D 0000 XX\",\n  \"production_year\": 2023\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/vehicles",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vehicles"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"brand\": \"Honda\",\n  \"model\": \"Beat\",\n  \"plate_number\": \"D 0000 XX\",\n  \"production_year\": 2023\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"brand\": \"Honda\",\n    \"model\": \"Beat\",\n    \"plate_number\": \"D 0000 XX\",\n    \"production_year\": 2023\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Get Vehicle",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vehicles/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vehicles",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/vehicles/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vehicles",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"brand\": \"Honda\",\n    \"model\": \"Beat\",\n    \"plate_number\": \"D 0000 XX\",\n    \"production_year\": 2023\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Update Vehicle",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vehicles/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vehicles",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"brand\": \"Honda\",\n  \"model\": \"Beat\",\n  \"plate_number\": \"D 0000 XX\",\n  \"production_year\": 2023\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/vehicles/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vehicles",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"brand\": \"Honda\",\n  \"model\": \"Beat\",\n  \"plate_number\": \"D 0000 XX\",\n  \"production_year\": 2023\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"brand\": \"Honda\",\n    \"model\": \"Beat\",\n    \"plate_number\": \"D 0000 XX\",\n    \"production_year\": 2023\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Delete Vehicle",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/vehicles/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "vehicles",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/vehicles/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "vehicles",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ],
+      "description": "Seluruh request dalam folder ini DRAFT; belum tersedia pada backend. Jangan jalankan sebelum implementasi disetujui.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cegah request bisnis draft berjalan tanpa persetujuan",
+              "if (pm.environment.get(\"allow_draft_requests\") !== \"true\") {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 - Service Reminder",
+      "item": [
+        {
+          "name": "DRAFT - List ServiceReminder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/service-reminders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "service-reminders"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "vehicle_id",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "upcoming",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/service-reminders",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "service-reminders"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true
+                    },
+                    {
+                      "key": "vehicle_id",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "upcoming",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Data berhasil diambil\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"vehicle_id\": 1,\n      \"service_type\": \"Ganti oli\",\n      \"last_service_date\": \"2026-12-22\",\n      \"interval_months\": 3,\n      \"notes\": \"Catatan contoh\",\n      \"next_service_date\": \"2027-03-22\",\n      \"days_remaining\": 90,\n      \"status\": \"upcoming\"\n    }\n  ],\n  \"meta\": {\n    \"current_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1,\n    \"last_page\": 1,\n    \"from\": 1,\n    \"to\": 1\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Create ServiceReminder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/service-reminders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "service-reminders"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicle_id\": 1,\n  \"service_type\": \"Ganti oli\",\n  \"last_service_date\": \"2026-12-22\",\n  \"interval_months\": 3,\n  \"notes\": \"Catatan contoh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/service-reminders",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "service-reminders"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"vehicle_id\": 1,\n  \"service_type\": \"Ganti oli\",\n  \"last_service_date\": \"2026-12-22\",\n  \"interval_months\": 3,\n  \"notes\": \"Catatan contoh\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"vehicle_id\": 1,\n    \"service_type\": \"Ganti oli\",\n    \"last_service_date\": \"2026-12-22\",\n    \"interval_months\": 3,\n    \"notes\": \"Catatan contoh\",\n    \"next_service_date\": \"2027-03-22\",\n    \"days_remaining\": 90,\n    \"status\": \"upcoming\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Get ServiceReminder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/service-reminders/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "service-reminders",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/service-reminders/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "service-reminders",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"vehicle_id\": 1,\n    \"service_type\": \"Ganti oli\",\n    \"last_service_date\": \"2026-12-22\",\n    \"interval_months\": 3,\n    \"notes\": \"Catatan contoh\",\n    \"next_service_date\": \"2027-03-22\",\n    \"days_remaining\": 90,\n    \"status\": \"upcoming\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Update ServiceReminder",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/service-reminders/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "service-reminders",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicle_id\": 1,\n  \"service_type\": \"Ganti oli\",\n  \"last_service_date\": \"2026-12-22\",\n  \"interval_months\": 3,\n  \"notes\": \"Catatan contoh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/service-reminders/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "service-reminders",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"vehicle_id\": 1,\n  \"service_type\": \"Ganti oli\",\n  \"last_service_date\": \"2026-12-22\",\n  \"interval_months\": 3,\n  \"notes\": \"Catatan contoh\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"vehicle_id\": 1,\n    \"service_type\": \"Ganti oli\",\n    \"last_service_date\": \"2026-12-22\",\n    \"interval_months\": 3,\n    \"notes\": \"Catatan contoh\",\n    \"next_service_date\": \"2027-03-22\",\n    \"days_remaining\": 90,\n    \"status\": \"upcoming\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Delete ServiceReminder",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/service-reminders/{{resource_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "service-reminders",
+                "{{resource_id}}"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/service-reminders/{{resource_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "service-reminders",
+                    "{{resource_id}}"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Complete Service",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/service-reminders/{{resource_id}}/complete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "service-reminders",
+                "{{resource_id}}",
+                "complete"
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"service_date\": \"2026-12-22\",\n  \"notes\": \"Catatan contoh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/service-reminders/{{resource_id}}/complete",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "service-reminders",
+                    "{{resource_id}}",
+                    "complete"
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"service_date\": \"2026-12-22\",\n  \"notes\": \"Catatan contoh\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"id\": 1,\n    \"vehicle_id\": 1,\n    \"service_type\": \"Ganti oli\",\n    \"last_service_date\": \"2026-12-22\",\n    \"interval_months\": 3,\n    \"notes\": \"Catatan contoh\",\n    \"next_service_date\": \"2027-03-22\",\n    \"days_remaining\": 90,\n    \"status\": \"upcoming\"\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        },
+        {
+          "name": "DRAFT - Service History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/service-reminders/{{resource_id}}/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "service-reminders",
+                "{{resource_id}}",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "per_page",
+                  "value": "20",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/service-reminders/{{resource_id}}/history",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "service-reminders",
+                    "{{resource_id}}",
+                    "history"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "disabled": true
+                    },
+                    {
+                      "key": "per_page",
+                      "value": "20",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Data berhasil diambil\",\n  \"data\": [\n    {\n      \"id\": 1,\n      \"service_reminder_id\": 1,\n      \"vehicle_id\": 1,\n      \"service_date\": \"2026-12-22\",\n      \"notes\": \"Catatan contoh\"\n    }\n  ],\n  \"meta\": {\n    \"current_page\": 1,\n    \"per_page\": 20,\n    \"total\": 1,\n    \"last_page\": 1,\n    \"from\": 1,\n    \"to\": 1\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ],
+      "description": "Seluruh request dalam folder ini DRAFT; belum tersedia pada backend. Jangan jalankan sebelum implementasi disetujui.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cegah request bisnis draft berjalan tanpa persetujuan",
+              "if (pm.environment.get(\"allow_draft_requests\") !== \"true\") {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 - Financial Report",
+      "item": [
+        {
+          "name": "DRAFT - Financial Report",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reports?period=daily",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "daily",
+                  "disabled": false
+                },
+                {
+                  "key": "date",
+                  "value": "2026-12-22",
+                  "disabled": true
+                },
+                {
+                  "key": "start_date",
+                  "value": "2026-12-22",
+                  "disabled": true
+                },
+                {
+                  "key": "end_date",
+                  "value": "2026-12-22",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "pm.test(\"Success envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Contoh response (bukan hasil server)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/reports?period=daily",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "reports"
+                  ],
+                  "query": [
+                    {
+                      "key": "period",
+                      "value": "daily",
+                      "disabled": false
+                    },
+                    {
+                      "key": "date",
+                      "value": "2026-12-22",
+                      "disabled": true
+                    },
+                    {
+                      "key": "start_date",
+                      "value": "2026-12-22",
+                      "disabled": true
+                    },
+                    {
+                      "key": "end_date",
+                      "value": "2026-12-22",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "DRAFT — belum diimplementasikan. Contoh request/response, bukan hasil server. Pengujian hanya berlaku setelah implementasi."
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": true,\n  \"message\": \"Berhasil\",\n  \"data\": {\n    \"period\": \"daily\",\n    \"start_date\": \"2026-12-22\",\n    \"end_date\": \"2026-12-22\",\n    \"total_order_income\": \"150000.00\",\n    \"total_tip\": \"15000.00\",\n    \"total_income\": \"165000.00\",\n    \"total_expense\": \"35000.00\",\n    \"net_income\": \"130000.00\",\n    \"series\": [\n      {\n        \"date\": \"2026-12-22\",\n        \"total_income\": \"165000.00\",\n        \"total_expense\": \"35000.00\",\n        \"net_income\": \"130000.00\"\n      }\n    ]\n  }\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ],
+      "description": "Seluruh request dalam folder ini DRAFT; belum tersedia pada backend. Jangan jalankan sebelum implementasi disetujui.",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cegah request bisnis draft berjalan tanpa persetujuan",
+              "if (pm.environment.get(\"allow_draft_requests\") !== \"true\") {",
+              "    pm.execution.skipRequest();",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "90 - Architecture Verification",
+      "description": "Empat request tambahan untuk CORS dan penolakan method; bukan operasi baru dalam kontrak OpenAPI. Hanya lokal.",
+      "item": [
+        {
+          "name": "CORS Allowed Origin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{cors_allowed_origin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "test"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "VERIFICATION ONLY — GET dengan origin yang diizinkan."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Memeriksa origin yang masuk whitelist",
+                  "pm.test(\"01 - HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"02 - Allowed Origin\", () => pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(pm.environment.get(\"cors_allowed_origin\")));",
+                  "pm.test(\"03 - Vary Origin\", () => pm.expect((pm.response.headers.get(\"Vary\") || \"\").toLowerCase().split(\",\").map(v => v.trim())).to.include(\"origin\"));",
+                  "pm.test(\"04 - No Credentials Header\", () => pm.expect(pm.response.headers.has(\"Access-Control-Allow-Credentials\")).to.eql(false));",
+                  "pm.test(\"05 - API Version V1\", () => pm.expect(pm.response.json().version).to.eql(\"v1\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "CORS Restricted Origin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{cors_restricted_origin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "test"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "VERIFICATION ONLY — origin terlarang tetap dapat menerima HTTP 200 tanpa header izin CORS."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Memastikan origin terlarang tidak mendapatkan izin CORS",
+                  "pm.test(\"01 - HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"02 - No Allowed Origin\", () => pm.expect(pm.response.headers.has(\"Access-Control-Allow-Origin\")).to.eql(false));",
+                  "pm.test(\"03 - No Credentials Header\", () => pm.expect(pm.response.headers.has(\"Access-Control-Allow-Credentials\")).to.eql(false));",
+                  "pm.test(\"04 - API Version V1\", () => pm.expect(pm.response.json().version).to.eql(\"v1\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "CORS Preflight",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Origin",
+                "value": "{{cors_allowed_origin}}"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "GET"
+              },
+              {
+                "key": "Access-Control-Request-Headers",
+                "value": "authorization, content-type"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "test"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "VERIFICATION ONLY — OPTIONS menghasilkan 204 tanpa body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Memeriksa preflight CORS tanpa autentikasi",
+                  "pm.test(\"01 - HTTP 204 No Content\", () => pm.response.to.have.status(204));",
+                  "pm.test(\"02 - Empty Body\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+                  "pm.test(\"03 - Allowed Origin\", () => pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(pm.environment.get(\"cors_allowed_origin\")));",
+                  "pm.test(\"04 - Allowed GET Method\", () => pm.expect((pm.response.headers.get(\"Access-Control-Allow-Methods\") || \"\").toUpperCase().split(\",\").map(v => v.trim())).to.include(\"GET\"));",
+                  "pm.test(\"05 - Allowed Request Headers\", () => pm.expect((pm.response.headers.get(\"Access-Control-Allow-Headers\") || \"\").toLowerCase().split(\",\").map(v => v.trim())).to.include.members([\"authorization\", \"content-type\"]));",
+                  "pm.test(\"06 - Max Age 600\", () => pm.expect(pm.response.headers.get(\"Access-Control-Max-Age\")).to.eql(\"600\"));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Health Unsupported Method",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "VERIFICATION ONLY — POST bukan endpoint bisnis."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Memeriksa penolakan method yang tidak terdaftar",
+                  "pm.test(\"01 - HTTP 405 Method Not Allowed\", () => pm.response.to.have.status(405));",
+                  "pm.test(\"02 - Standard Error Response\", () => pm.expect(pm.response.json()).to.eql({success:false,message:\"HTTP method tidak diizinkan\",data:null}));",
+                  "pm.test(\"03 - Allow Header Includes GET\", () => pm.expect((pm.response.headers.get(\"Allow\") || \"\").toUpperCase().split(\",\").map(v => v.trim())).to.include(\"GET\"));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "HTTP 405 - Contoh (bukan hasil server)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/health",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                },
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "VERIFICATION ONLY — POST bukan endpoint bisnis."
+              },
+              "status": "Method Not Allowed",
+              "code": 405,
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "Allow",
+                  "value": "GET, HEAD"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"message\": \"HTTP method tidak diizinkan\",\n  \"data\": null\n}",
+              "_postman_previewlanguage": "json"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Hanya environment lokal yang diizinkan pada baseline arsitektur",
+          "const stage = pm.environment.get(\"environment_stage\");",
+          "const root = pm.environment.get(\"root_url\") || \"\";",
+          "const base = pm.environment.get(\"base_url\") || \"\";",
+          "const validLocal = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]+$/.test(root);",
+          "if (stage !== \"local\" || !validLocal || base !== root + \"/api/v1\") {",
+          "    pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ]
+}

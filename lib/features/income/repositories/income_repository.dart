@@ -1,45 +1,140 @@
-import 'dart:convert';
+import 'package:dio/dio.dart';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/constants/api_endpoints.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/api_response_parser.dart';
 
+import '../dto/income_dto.dart';
 import '../models/income_model.dart';
 
+/// Repository pendapatan melalui REST API.
 class IncomeRepository {
-  static const String _storageKey = 'rideon_income_transactions';
+  final ApiClient apiClient;
 
-  // Mengambil seluruh transaksi lokal.
-  Future<List<IncomeModel>> getAll() async {
-    final preferences = await SharedPreferences.getInstance();
-    final rawData = preferences.getString(_storageKey);
+  IncomeRepository({required this.apiClient});
 
-    if (rawData == null || rawData.isEmpty) {
-      return [];
-    }
+  // Mengambil seluruh halaman transaksi pendapatan.
+  Future<List<IncomeModel>> getAll({CancelToken? cancelToken}) async {
+    final records = <int, IncomeModel>{};
 
-    final decoded = jsonDecode(rawData) as List<dynamic>;
+    var page = 1;
+    late int lastPage;
 
-    return decoded.map((item) {
-      return IncomeModel.fromJson(
-        Map<String, dynamic>.from(item as Map),
+    do {
+      final response = await apiClient.get<dynamic>(
+        ApiEndpoints.incomes,
+        queryParameters: {'page': page, 'per_page': 100},
+        cancelToken: cancelToken,
       );
-    }).toList();
+
+      final result = ApiResponseParser.parsePaginated<IncomeDto>(
+        response,
+        fromJson: IncomeDto.fromJson,
+      );
+
+      // Memastikan pagination sesuai request.
+      if (result.meta.currentPage != page) {
+        throw ApiException.invalidResponse();
+      }
+
+      // Mencegah duplikasi data berdasarkan ID.
+      for (final dto in result.data) {
+        records[dto.id] = IncomeModel.fromDto(dto);
+      }
+
+      lastPage = result.meta.lastPage;
+
+      page++;
+    } while (page <= lastPage);
+
+    return records.values.toList();
   }
 
-  // Menyimpan seluruh transaksi lokal.
-  Future<void> saveAll(List<IncomeModel> transactions) async {
-    final preferences = await SharedPreferences.getInstance();
+  // Mengambil detail transaksi berdasarkan ID backend.
+  Future<IncomeModel> getById(String id, {CancelToken? cancelToken}) async {
+    final incomeId = _id(id);
 
-    final encoded = jsonEncode(
-      transactions.map((item) => item.toJson()).toList(),
+    final response = await apiClient.get<dynamic>(
+      ApiEndpoints.incomeDetail(incomeId),
+      cancelToken: cancelToken,
     );
 
-    final success = await preferences.setString(
-      _storageKey,
-      encoded,
-    );
+    final income = _parseIncome(response);
 
-    if (!success) {
-      throw StateError('Gagal menyimpan pendapatan.');
+    // Memastikan response sesuai transaksi yang diminta.
+    if (int.tryParse(income.id) != incomeId) {
+      throw ApiException.invalidResponse();
     }
+
+    return income;
+  }
+
+  // Menambahkan pendapatan dan tip customer.
+  Future<IncomeModel> create(
+    IncomeModel income, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await apiClient.post<dynamic>(
+      ApiEndpoints.incomes,
+      data: income.toRequestDto().toJson(),
+      cancelToken: cancelToken,
+    );
+
+    return _parseIncome(response);
+  }
+
+  // Memperbarui transaksi pendapatan.
+  Future<IncomeModel> update(
+    IncomeModel income, {
+    CancelToken? cancelToken,
+  }) async {
+    final incomeId = _id(income.id);
+
+    final response = await apiClient.put<dynamic>(
+      ApiEndpoints.incomeDetail(incomeId),
+      data: income.toRequestDto().toJson(),
+      cancelToken: cancelToken,
+    );
+
+    final updated = _parseIncome(response);
+
+    // Memastikan transaksi yang diperbarui sesuai ID.
+    if (int.tryParse(updated.id) != incomeId) {
+      throw ApiException.invalidResponse();
+    }
+
+    return updated;
+  }
+
+  // Menghapus transaksi pendapatan.
+  Future<void> delete(String id, {CancelToken? cancelToken}) async {
+    final response = await apiClient.delete<dynamic>(
+      ApiEndpoints.incomeDetail(_id(id)),
+      cancelToken: cancelToken,
+    );
+
+    ApiResponseParser.parseEmpty(response);
+  }
+
+  // Mengubah response backend menjadi model.
+  IncomeModel _parseIncome(Response<dynamic> response) {
+    final dto = ApiResponseParser.parseObject<IncomeDto>(
+      response,
+      fromJson: IncomeDto.fromJson,
+    ).requireData();
+
+    return IncomeModel.fromDto(dto);
+  }
+
+  // Memvalidasi ID transaksi.
+  int _id(String value) {
+    final id = int.tryParse(value);
+
+    if (id == null || id <= 0) {
+      throw const FormatException('ID pendapatan tidak valid.');
+    }
+
+    return id;
   }
 }

@@ -7,7 +7,8 @@ import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_error_state.dart';
 import '../../../shared/widgets/app_loading.dart';
-import '../../vehicle/providers/vehicle_provider.dart';
+
+import '../../auth/providers/auth_provider.dart';
 import '../providers/profile_provider.dart';
 import 'edit_profile_page.dart';
 
@@ -19,32 +20,28 @@ class ProfilePage extends StatelessWidget {
     BuildContext context,
     ProfileProvider provider,
   ) async {
-    final success = await Navigator.of(
-      context,
-      rootNavigator: true,
-    ).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => EditProfilePage(
-          provider: provider,
-        ),
-      ),
+    final success = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => EditProfilePage(provider: provider)),
     );
 
-    if (!context.mounted || success != true) return;
+    if (!context.mounted || success != true) {
+      return;
+    }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Profil berhasil diperbarui.'),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Profil berhasil diperbarui.')),
+      );
   }
 
   // Menampilkan informasi aplikasi.
   void _showAbout(BuildContext context) {
     showAboutDialog(
       context: context,
+      useRootNavigator: false,
       applicationName: 'RIDEON',
-      applicationVersion: 'Development',
+      applicationVersion: '1.0.0',
       applicationIcon: const CircleAvatar(
         radius: 28,
         backgroundColor: Color(0xFFBBF7D0),
@@ -66,17 +63,22 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  // Keluar dari sesi demo.
+  // Menjalankan logout melalui backend.
   Future<void> _logout(BuildContext context) async {
+    final auth = context.read<AuthProvider>();
+
+    if (auth.isLoading) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
+      useRootNavigator: false,
       builder: (dialogContext) {
         return AlertDialog(
           icon: const Icon(Icons.logout_rounded),
           title: const Text('Keluar dari RIDEON?'),
           content: const Text(
-            'Kamu akan kembali ke halaman login. '
-            'Data lokal tetap tersimpan pada perangkat ini.',
+            'Kamu perlu masuk kembali untuk '
+            'menggunakan akun RIDEON.',
           ),
           actions: [
             TextButton(
@@ -96,25 +98,36 @@ class ProfilePage extends StatelessWidget {
       },
     );
 
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !context.mounted) {
+      return;
+    }
 
-    context.goNamed(AppRoutes.loginName);
+    if (auth.isLoading || !auth.isAuthenticated) {
+      return;
+    }
+
+    final success = await auth.logout();
+
+    if (!context.mounted) return;
+
+    // Router menangani navigasi setelah logout.
+    if (success || !auth.isAuthenticated) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(auth.error ?? 'Gagal keluar dari akun.')),
+    );
   }
 
-  Widget _sectionTitle(
-    BuildContext context,
-    String title,
-  ) {
+  // Membuat judul kelompok menu.
+  Widget _sectionTitle(BuildContext context, String title) {
     return Text(
       title,
-      style: Theme.of(context)
-          .textTheme
-          .titleLarge
+      style: Theme.of(context).textTheme.titleLarge
           ?.copyWith(fontWeight: FontWeight.w800),
     );
   }
 
-  // Membuat item navigasi profil.
+  // Membuat item menu profil.
   Widget _menuItem(
     BuildContext context, {
     required String title,
@@ -125,49 +138,32 @@ class ProfilePage extends StatelessWidget {
     final theme = Theme.of(context);
 
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 4,
-        vertical: 5,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
       leading: Container(
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: theme.colorScheme.primary
-              .withValues(alpha: 0.12),
+          color: theme.colorScheme.primary.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Icon(
-          icon,
-          color: theme.colorScheme.primary,
-        ),
+        child: Icon(icon, color: theme.colorScheme.primary),
       ),
-      title: Text(
-        title,
-        style: const TextStyle(
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: theme.textTheme.bodySmall,
-      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(subtitle, style: theme.textTheme.bodySmall),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,
     );
   }
 
-  // Kartu informasi profil.
-  Widget _profileCard(
-    BuildContext context,
-    ProfileProvider provider,
-  ) {
+  // Membuat kartu profil pengguna.
+  Widget _profileCard(BuildContext context, ProfileProvider provider) {
     final theme = Theme.of(context);
     final profile = provider.profile;
 
     return AppCard(
       child: Column(
         children: [
+          // Avatar akun.
           CircleAvatar(
             radius: 44,
             backgroundColor: const Color(0xFFBBF7D0),
@@ -180,7 +176,10 @@ class ProfilePage extends StatelessWidget {
               ),
             ),
           ),
+
           const SizedBox(height: 16),
+
+          // Nama pengguna dari backend.
           Text(
             profile.name,
             textAlign: TextAlign.center,
@@ -188,30 +187,26 @@ class ProfilePage extends StatelessWidget {
               fontWeight: FontWeight.w800,
             ),
           ),
+
           const SizedBox(height: 6),
+
+          // Email pengguna dari backend.
           Text(
-            profile.email.isEmpty
-                ? 'Email belum diatur'
-                : profile.email,
+            profile.email,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           ),
-          if (profile.phone.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              profile.phone,
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
+
           const SizedBox(height: 12),
+
           const Chip(
-            avatar: Icon(
-              Icons.two_wheeler_rounded,
-              size: 18,
-            ),
+            avatar: Icon(Icons.two_wheeler_rounded, size: 18),
             label: Text('Driver RIDEON'),
           ),
+
           const SizedBox(height: 16),
+
+          // Tombol edit profil.
           AppButton(
             label: 'Edit Profil',
             icon: Icons.edit_outlined,
@@ -228,62 +223,64 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
     final provider = context.watch<ProfileProvider>();
-    final vehicles = context.watch<VehicleProvider>();
     final theme = Theme.of(context);
-
-    final vehicle = vehicles.primaryVehicle;
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 800,
-            ),
+            constraints: const BoxConstraints(maxWidth: 800),
             child: RefreshIndicator(
               onRefresh: provider.loadProfile,
               child: ListView(
-                physics:
-                    const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  20, 24, 20, 32,
-                ),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
                 children: [
+                  // Header halaman profil.
                   Text(
                     'Profil Saya',
-                    style: theme.textTheme.headlineSmall
-                        ?.copyWith(
+                    style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+
                   const SizedBox(height: 6),
+
                   Text(
                     'Kelola informasi akunmu.',
                     style: theme.textTheme.bodySmall,
                   ),
+
                   const SizedBox(height: 24),
 
-                  if (!provider.hasLoaded &&
-                      provider.isLoading)
-                    const AppLoading(
-                      message: 'Memuat profil...',
-                    )
+                  // Menampilkan status pemuatan profil.
+                  if (!provider.hasLoaded && provider.isLoading)
+                    const AppLoading(message: 'Memuat profil...')
                   else if (!provider.hasLoaded)
                     AppErrorState(
                       title: 'Gagal memuat profil',
-                      description: provider.error ??
-                          'Silakan muat ulang profil.',
+                      description:
+                          provider.error ?? 'Silakan muat ulang profil.',
                       onRetry: provider.loadProfile,
                     )
                   else
                     _profileCard(context, provider),
 
+                  if (provider.hasLoaded && provider.hasError) ...[
+                    const SizedBox(height: 12),
+                    AppErrorState(
+                      title: 'Gagal menyegarkan profil',
+                      description: provider.error ?? 'Silakan coba kembali.',
+                      onRetry: provider.loadProfile,
+                    ),
+                  ],
+
                   const SizedBox(height: 28),
-                  _sectionTitle(
-                    context,
-                    'Kendaraan & aktivitas',
-                  ),
+
+                  _sectionTitle(context, 'Kendaraan & aktivitas'),
+
                   const SizedBox(height: 16),
 
                   // Menu kendaraan dan aktivitas.
@@ -293,51 +290,47 @@ class ProfilePage extends StatelessWidget {
                         _menuItem(
                           context,
                           title: 'Kendaraan Saya',
-                          subtitle: vehicle?.name ??
-                              'Kelola motor operasional',
+                          subtitle: 'Kelola motor operasional',
                           icon: Icons.two_wheeler_rounded,
                           onTap: () {
-                            context.pushNamed(
-                              AppRoutes.vehicleName,
-                            );
+                            context.pushNamed(AppRoutes.vehicleName);
                           },
                         ),
+
                         const Divider(),
+
                         _menuItem(
                           context,
                           title: 'Service Reminder',
-                          subtitle: vehicle?.countdownLabel ??
-                              'Atur jadwal perawatan',
+                          subtitle: 'Atur jadwal perawatan',
                           icon: Icons.build_outlined,
                           onTap: () {
-                            context.pushNamed(
-                              AppRoutes.serviceReminderName,
-                            );
+                            context.pushNamed(AppRoutes.serviceReminderName);
                           },
                         ),
+
                         const Divider(),
+
                         _menuItem(
                           context,
                           title: 'Laporan Keuangan',
                           subtitle: 'Pantau penghasilanmu',
                           icon: Icons.bar_chart_rounded,
                           onTap: () {
-                            context.goNamed(
-                              AppRoutes.reportsName,
-                            );
+                            context.goNamed(AppRoutes.reportsName);
                           },
                         ),
                       ],
                     ),
                   ),
+
                   const SizedBox(height: 28),
-                  _sectionTitle(
-                    context,
-                    'Akun & aplikasi',
-                  ),
+
+                  _sectionTitle(context, 'Akun & aplikasi'),
+
                   const SizedBox(height: 16),
 
-                  // Menu pengaturan aplikasi.
+                  // Menu pengaturan akun.
                   AppCard(
                     child: Column(
                       children: [
@@ -347,32 +340,42 @@ class ProfilePage extends StatelessWidget {
                           subtitle: 'Personalisasi aplikasi',
                           icon: Icons.settings_outlined,
                           onTap: () {
-                            context.pushNamed(
-                              AppRoutes.settingsName,
-                            );
+                            context.pushNamed(AppRoutes.settingsName);
                           },
                         ),
+
                         const Divider(),
+
                         _menuItem(
                           context,
                           title: 'Tentang RIDEON',
                           subtitle: 'Informasi aplikasi',
                           icon: Icons.info_outline_rounded,
-                          onTap: () => _showAbout(context),
+                          onTap: () {
+                            _showAbout(context);
+                          },
                         ),
                       ],
                     ),
                   ),
+
                   const SizedBox(height: 28),
 
-                  // Tombol logout sementara.
+                  // Tombol keluar dari akun.
                   AppButton(
                     label: 'Keluar',
+                    loadingLabel: 'Mengakhiri sesi...',
                     icon: Icons.logout_rounded,
                     variant: AppButtonVariant.danger,
-                    onPressed: () => _logout(context),
+                    isLoading: auth.isLoading,
+                    isDisabled: !auth.isAuthenticated || provider.isSaving,
+                    onPressed: auth.isLoading || provider.isSaving
+                        ? null
+                        : () => _logout(context),
                   ),
+
                   const SizedBox(height: 24),
+
                   Text(
                     'RIDEON • Ride Smart, Earn More.',
                     textAlign: TextAlign.center,

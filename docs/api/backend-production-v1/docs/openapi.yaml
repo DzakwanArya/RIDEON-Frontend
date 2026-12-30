@@ -1,0 +1,4790 @@
+# RIDEON REST API v1 — 35 operasi implemented-local
+openapi: 3.0.3
+info:
+  title: RIDEON REST API
+  version: 1.0.0-production
+  description: 35/35 operasi API v1 implemented-local; GET /up di luar v1. Full regression 75/75 (534 assertions);
+    syntax 87/87; MySQL runtime HTTP Kernel 16/16, rollback PASS. Production Railway online, smoke testing 20/20 PASS. Contoh
+    sintetis. Keputusan batas rentang 366 hari, aturan riwayat dan PUT opsional perlu koordinasi FE.
+servers:
+- url: http://127.0.0.1:8000/api/v1
+  description: Local Postman
+- url: http://10.0.2.2:8000/api/v1
+  description: Android Emulator
+- url: https://rideon-backend-production.up.railway.app/api/v1
+  description: Railway Production HTTPS
+security:
+- bearerAuth: []
+tags:
+- name: 00 - System
+- name: 01 - Authentication
+- name: 02 - Profile & Settings
+- name: 03 - Dashboard
+- name: 04 - Income Tracker
+- name: 05 - Expense Tracker
+- name: 06 - Vehicle Management
+- name: 07 - Service Reminder
+- name: 08 - Financial Report
+paths:
+  /test:
+    get:
+      tags:
+      - 00 - System
+      summary: '[IMPLEMENTED LOCAL] API Version Test'
+      operationId: get_test
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Test'
+              example:
+                message: RIDEON API v1 is running
+                version: v1
+      security: []
+      x-api-scope: v1
+      description: Endpoint public pengujian routing API v1, menggunakan response mentah message dan version untuk
+        kompatibilitas.
+  /health:
+    get:
+      tags:
+      - 00 - System
+      summary: '[IMPLEMENTED LOCAL] System Health Check'
+      operationId: get_health
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: RIDEON API berjalan dengan baik
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                    enum:
+                    - true
+                  message:
+                    type: string
+                    example: RIDEON API berjalan dengan baik
+                  data:
+                    $ref: '#/components/schemas/Health'
+                required:
+                - success
+                - message
+                - data
+                additionalProperties: false
+              example:
+                success: true
+                message: RIDEON API berjalan dengan baik
+                data:
+                  status: ok
+                  version: v1
+        '500':
+          description: Kesalahan internal di luar pemeriksaan koneksi; pesan contoh generik, bukan literal yang
+            dijanjikan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+        '503':
+          description: Layanan sementara tidak tersedia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Layanan sementara tidak tersedia
+                data: null
+      security: []
+      x-api-scope: v1
+      description: Endpoint public tanpa request body atau token. SystemController@health (route name api.v1.health)
+        menjalankan DB::select('SELECT 1') tanpa mengubah data. HTTP 200 saat pemeriksaan berhasil, HTTP 503 saat
+        query melempar exception. Detail internal tidak disertakan pada response. Skenario 503 diuji melalui mock
+        database, bukan gangguan infrastruktur nyata. POST /health tidak terdaftar dan menghasilkan HTTP 405 dengan
+        pesan HTTP method tidak diizinkan.
+      x-unsupported-method-response:
+        method: POST
+        status: 405
+        example:
+          success: false
+          message: HTTP method tidak diizinkan
+          data: null
+  /up:
+    get:
+      tags:
+      - 00 - System
+      summary: '[IMPLEMENTED LOCAL] Laravel Health Check (di luar API v1)'
+      operationId: get_laravel_up
+      description: Health check bawaan Laravel di root server. HTTP 200 dikonfirmasi pada kondisi normal; body mengikuti
+        framework dan bukan envelope RIDEON. Tidak menggantikan pemeriksaan database /api/v1/health.
+      x-implementation-status: implemented-local
+      x-api-scope: outside-v1
+      servers:
+      - url: http://127.0.0.1:8000
+        description: Local root server
+      - url: http://10.0.2.2:8000
+        description: Android emulator root server
+      - url: https://rideon-backend-production.up.railway.app
+        description: Railway Production root server
+      security: []
+      responses:
+        '200':
+          description: Laravel health check berhasil; format body tidak ditetapkan oleh kontrak API v1.
+  /auth/register:
+    post:
+      tags:
+      - 01 - Authentication
+      summary: '[IMPLEMENTED LOCAL] Register'
+      operationId: post_auth_register
+      x-implementation-status: implemented-local
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/AuthData'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  user:
+                    id: 1
+                    name: Samshi
+                    email: driver@example.com
+                  token: PLACEHOLDER_NOT_A_REAL_TOKEN
+                  token_type: Bearer
+                  expires_at: '2027-01-21T21:00:00+07:00'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              name: Samshi
+              email: driver@example.com
+              password: EXAMPLE_PASSWORD_ONLY
+              password_confirmation: EXAMPLE_PASSWORD_ONLY
+              device_name: RIDEON Android
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Token Sanctum 30 hari; throttle 5 request/menit; password minimal 8 karakter maksimal 72 byte; device_name
+        opsional nullable.
+  /auth/login:
+    post:
+      tags:
+      - 01 - Authentication
+      summary: '[IMPLEMENTED LOCAL] Login'
+      operationId: post_auth_login
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/AuthData'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  user:
+                    id: 1
+                    name: Samshi
+                    email: driver@example.com
+                  token: PLACEHOLDER_NOT_A_REAL_TOKEN
+                  token_type: Bearer
+                  expires_at: '2027-01-21T21:00:00+07:00'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: driver@example.com
+              password: EXAMPLE_PASSWORD_ONLY
+              device_name: RIDEON Android
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Token Sanctum 30 hari; throttle 5 request/menit; kredensial salah 401; password maksimal 72 byte.
+  /auth/logout:
+    post:
+      tags:
+      - 01 - Authentication
+      summary: '[IMPLEMENTED LOCAL] Logout'
+      operationId: post_auth_logout
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    type: object
+                    nullable: true
+                    example: null
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data: null
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Cabut token aktif saja.
+  /profile:
+    get:
+      tags:
+      - 02 - Profile & Settings
+      summary: '[IMPLEMENTED LOCAL] Get Profile'
+      operationId: get_profile
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/User'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  name: Samshi
+                  email: driver@example.com
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+    patch:
+      tags:
+      - 02 - Profile & Settings
+      summary: '[IMPLEMENTED LOCAL] Update Profile'
+      operationId: patch_profile
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/User'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  name: Samshi
+                  email: driver@example.com
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileRequest'
+            example:
+              name: Samshi
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+  /profile/password:
+    put:
+      tags:
+      - 02 - Profile & Settings
+      summary: '[IMPLEMENTED LOCAL] Change Password'
+      operationId: put_profile_password
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    type: object
+                    nullable: true
+                    example: null
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data: null
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordRequest'
+            example:
+              current_password: EXAMPLE_PASSWORD_ONLY
+              password: EXAMPLE_PASSWORD_ONLY
+              password_confirmation: EXAMPLE_PASSWORD_ONLY
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Perubahan password mencabut semua token; login ulang.
+  /settings/notifications:
+    get:
+      tags:
+      - 02 - Profile & Settings
+      summary: '[IMPLEMENTED LOCAL] Get Notification Settings'
+      operationId: get_settings_notifications
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/NotificationSettings'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  service_reminder_enabled: true
+                  remind_before_days: 7
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+    put:
+      tags:
+      - 02 - Profile & Settings
+      summary: '[IMPLEMENTED LOCAL] Update Notification Settings'
+      operationId: put_settings_notifications
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/NotificationSettings'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  service_reminder_enabled: true
+                  remind_before_days: 7
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationSettings'
+            example:
+              service_reminder_enabled: true
+              remind_before_days: 7
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+  /dashboard:
+    get:
+      tags:
+      - 03 - Dashboard
+      summary: '[IMPLEMENTED LOCAL] Dashboard'
+      operationId: get_dashboard
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Dashboard'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  start_date: '2026-12-22'
+                  end_date: '2026-12-22'
+                  total_order_income: '150000.00'
+                  total_tip: '15000.00'
+                  total_income: '165000.00'
+                  total_expense: '35000.00'
+                  net_income: '130000.00'
+                  weekly_series:
+                  - date: '2026-12-16'
+                    total_income: '0.00'
+                    total_expense: '0.00'
+                    net_income: '0.00'
+                  - date: '2026-12-17'
+                    total_income: '0.00'
+                    total_expense: '0.00'
+                    net_income: '0.00'
+                  - date: '2026-12-18'
+                    total_income: '0.00'
+                    total_expense: '0.00'
+                    net_income: '0.00'
+                  - date: '2026-12-19'
+                    total_income: '0.00'
+                    total_expense: '0.00'
+                    net_income: '0.00'
+                  - date: '2026-12-20'
+                    total_income: '0.00'
+                    total_expense: '0.00'
+                    net_income: '0.00'
+                  - date: '2026-12-21'
+                    total_income: '0.00'
+                    total_expense: '0.00'
+                    net_income: '0.00'
+                  - date: '2026-12-22'
+                    total_income: '165000.00'
+                    total_expense: '35000.00'
+                    net_income: '130000.00'
+                  recent_transactions:
+                  - id: 1
+                    type: income
+                    date: '2026-12-22'
+                    amount: '165000.00'
+                    description: Catatan contoh
+                  next_service: null
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description: ''
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description: ''
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Kedua tanggal wajib jika salah satu dikirim; default hari ini WIB. Rentang maksimal 366 hari inklusif (422
+        jika melebihi; keputusan sementara). Grafik 7 hari berakhir end_date; recent_transactions maksimal 5.
+  /incomes:
+    get:
+      tags:
+      - 04 - Income Tracker
+      summary: '[IMPLEMENTED LOCAL] List Income'
+      operationId: get_incomes
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Data berhasil diambil
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Income'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+                required:
+                - success
+                - message
+                - data
+                - meta
+              example:
+                success: true
+                message: Data berhasil diambil
+                data:
+                - id: 1
+                  platform: shopeefood
+                  order_amount: '150000.00'
+                  tip_amount: '15000.00'
+                  income_date: '2026-12-22'
+                  description: Catatan contoh
+                  total_amount: '165000.00'
+                meta:
+                  current_page: 1
+                  per_page: 20
+                  total: 1
+                  last_page: 1
+                  from: 1
+                  to: 1
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+          default: 1
+        description: ''
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: ''
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description: ''
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description: ''
+      - name: platform
+        in: query
+        required: false
+        schema:
+          type: string
+          example: shopeefood
+          enum:
+          - gojek
+          - grab
+          - shopeefood
+          - maxim
+          - other
+        description: ''
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+    post:
+      tags:
+      - 04 - Income Tracker
+      summary: '[IMPLEMENTED LOCAL] Create Income'
+      operationId: post_incomes
+      x-implementation-status: implemented-local
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Income'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  platform: shopeefood
+                  order_amount: '150000.00'
+                  tip_amount: '15000.00'
+                  income_date: '2026-12-22'
+                  description: Catatan contoh
+                  total_amount: '165000.00'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncomeRequest'
+            example:
+              platform: shopeefood
+              order_amount: '150000.00'
+              tip_amount: '15000.00'
+              income_date: '2026-12-22'
+              description: Catatan contoh
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+  /incomes/{id}:
+    get:
+      tags:
+      - 04 - Income Tracker
+      summary: '[IMPLEMENTED LOCAL] Get Income'
+      operationId: get_incomes_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Income'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  platform: shopeefood
+                  order_amount: '150000.00'
+                  tip_amount: '15000.00'
+                  income_date: '2026-12-22'
+                  description: Catatan contoh
+                  total_amount: '165000.00'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Field opsional tip_amount dan description tidak berubah jika tidak dikirim saat PUT.
+    put:
+      tags:
+      - 04 - Income Tracker
+      summary: '[IMPLEMENTED LOCAL] Update Income'
+      operationId: put_incomes_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Income'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  platform: shopeefood
+                  order_amount: '150000.00'
+                  tip_amount: '15000.00'
+                  income_date: '2026-12-22'
+                  description: Catatan contoh
+                  total_amount: '165000.00'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncomeRequest'
+            example:
+              platform: shopeefood
+              order_amount: '150000.00'
+              tip_amount: '15000.00'
+              income_date: '2026-12-22'
+              description: Catatan contoh
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Field opsional tip_amount dan description tidak berubah jika tidak dikirim saat PUT.
+    delete:
+      tags:
+      - 04 - Income Tracker
+      summary: '[IMPLEMENTED LOCAL] Delete Income'
+      operationId: delete_incomes_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    type: object
+                    nullable: true
+                    example: null
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data: null
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Field opsional tip_amount dan description tidak berubah jika tidak dikirim saat PUT.
+  /expense-categories:
+    get:
+      tags:
+      - 05 - Expense Tracker
+      summary: '[IMPLEMENTED LOCAL] List Expense Categories'
+      operationId: get_expense_categories
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Data berhasil diambil
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ExpenseCategory'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+                required:
+                - success
+                - message
+                - data
+                - meta
+              example:
+                success: true
+                message: Data berhasil diambil
+                data:
+                - id: 1
+                  name: Bensin
+                  slug: fuel
+                meta:
+                  current_page: 1
+                  per_page: 20
+                  total: 1
+                  last_page: 1
+                  from: 1
+                  to: 1
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+          default: 1
+        description: ''
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: ''
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+  /expenses:
+    get:
+      tags:
+      - 05 - Expense Tracker
+      summary: '[IMPLEMENTED LOCAL] List Expense'
+      operationId: get_expenses
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Data berhasil diambil
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Expense'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+                required:
+                - success
+                - message
+                - data
+                - meta
+              example:
+                success: true
+                message: Data berhasil diambil
+                data:
+                - id: 1
+                  category_id: 1
+                  amount: '35000.00'
+                  expense_date: '2026-12-22'
+                  description: Catatan contoh
+                  category:
+                    id: 1
+                    name: Bensin
+                    slug: fuel
+                meta:
+                  current_page: 1
+                  per_page: 20
+                  total: 1
+                  last_page: 1
+                  from: 1
+                  to: 1
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+          default: 1
+        description: ''
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: ''
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description: ''
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description: ''
+      - name: category_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+        description: ''
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+    post:
+      tags:
+      - 05 - Expense Tracker
+      summary: '[IMPLEMENTED LOCAL] Create Expense'
+      operationId: post_expenses
+      x-implementation-status: implemented-local
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Expense'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  category_id: 1
+                  amount: '35000.00'
+                  expense_date: '2026-12-22'
+                  description: Catatan contoh
+                  category:
+                    id: 1
+                    name: Bensin
+                    slug: fuel
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+            example:
+              category_id: 1
+              amount: '35000.00'
+              expense_date: '2026-12-22'
+              description: Catatan contoh
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+  /expenses/{id}:
+    get:
+      tags:
+      - 05 - Expense Tracker
+      summary: '[IMPLEMENTED LOCAL] Get Expense'
+      operationId: get_expenses_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Expense'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  category_id: 1
+                  amount: '35000.00'
+                  expense_date: '2026-12-22'
+                  description: Catatan contoh
+                  category:
+                    id: 1
+                    name: Bensin
+                    slug: fuel
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Field opsional description tidak berubah jika tidak dikirim saat PUT.
+    put:
+      tags:
+      - 05 - Expense Tracker
+      summary: '[IMPLEMENTED LOCAL] Update Expense'
+      operationId: put_expenses_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Expense'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  category_id: 1
+                  amount: '35000.00'
+                  expense_date: '2026-12-22'
+                  description: Catatan contoh
+                  category:
+                    id: 1
+                    name: Bensin
+                    slug: fuel
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExpenseRequest'
+            example:
+              category_id: 1
+              amount: '35000.00'
+              expense_date: '2026-12-22'
+              description: Catatan contoh
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Field opsional description tidak berubah jika tidak dikirim saat PUT.
+    delete:
+      tags:
+      - 05 - Expense Tracker
+      summary: '[IMPLEMENTED LOCAL] Delete Expense'
+      operationId: delete_expenses_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    type: object
+                    nullable: true
+                    example: null
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data: null
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Field opsional description tidak berubah jika tidak dikirim saat PUT.
+  /vehicles:
+    get:
+      tags:
+      - 06 - Vehicle Management
+      summary: '[IMPLEMENTED LOCAL] List Vehicle'
+      operationId: get_vehicles
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Data berhasil diambil
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Vehicle'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+                required:
+                - success
+                - message
+                - data
+                - meta
+              example:
+                success: true
+                message: Data berhasil diambil
+                data:
+                - id: 1
+                  brand: Honda
+                  model: Beat
+                  plate_number: D 0000 XX
+                  production_year: 2023
+                meta:
+                  current_page: 1
+                  per_page: 20
+                  total: 1
+                  last_page: 1
+                  from: 1
+                  to: 1
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+          default: 1
+        description: ''
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: ''
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Nomor polisi uppercase, unik per akun; production_year bila diisi 1900 sampai tahun berjalan.
+    post:
+      tags:
+      - 06 - Vehicle Management
+      summary: '[IMPLEMENTED LOCAL] Create Vehicle'
+      operationId: post_vehicles
+      x-implementation-status: implemented-local
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Vehicle'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  brand: Honda
+                  model: Beat
+                  plate_number: D 0000 XX
+                  production_year: 2023
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+            example:
+              brand: Honda
+              model: Beat
+              plate_number: D 0000 XX
+              production_year: 2023
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Nomor polisi uppercase, unik per akun; production_year bila diisi 1900 sampai tahun berjalan.
+  /vehicles/{id}:
+    get:
+      tags:
+      - 06 - Vehicle Management
+      summary: '[IMPLEMENTED LOCAL] Get Vehicle'
+      operationId: get_vehicles_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Vehicle'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  brand: Honda
+                  model: Beat
+                  plate_number: D 0000 XX
+                  production_year: 2023
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Penghapusan ditolak 422 bila masih ada pengingat servis; field opsional yang tidak dikirim saat PUT dipertahankan.
+    put:
+      tags:
+      - 06 - Vehicle Management
+      summary: '[IMPLEMENTED LOCAL] Update Vehicle'
+      operationId: put_vehicles_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Vehicle'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  brand: Honda
+                  model: Beat
+                  plate_number: D 0000 XX
+                  production_year: 2023
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleRequest'
+            example:
+              brand: Honda
+              model: Beat
+              plate_number: D 0000 XX
+              production_year: 2023
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Penghapusan ditolak 422 bila masih ada pengingat servis; field opsional yang tidak dikirim saat PUT dipertahankan.
+    delete:
+      tags:
+      - 06 - Vehicle Management
+      summary: '[IMPLEMENTED LOCAL] Delete Vehicle'
+      operationId: delete_vehicles_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    type: object
+                    nullable: true
+                    example: null
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data: null
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Penghapusan ditolak 422 bila masih ada pengingat servis; field opsional yang tidak dikirim saat PUT dipertahankan.
+  /service-reminders:
+    get:
+      tags:
+      - 07 - Service Reminder
+      summary: '[IMPLEMENTED LOCAL] List ServiceReminder'
+      operationId: get_service_reminders
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Data berhasil diambil
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ServiceReminder'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+                required:
+                - success
+                - message
+                - data
+                - meta
+              example:
+                success: true
+                message: Data berhasil diambil
+                data:
+                - id: 1
+                  vehicle_id: 1
+                  service_type: Ganti oli
+                  last_service_date: '2026-12-22'
+                  interval_months: 3
+                  notes: Catatan contoh
+                  next_service_date: '2027-03-22'
+                  days_remaining: 90
+                  status: upcoming
+                meta:
+                  current_page: 1
+                  per_page: 20
+                  total: 1
+                  last_page: 1
+                  from: 1
+                  to: 1
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+          default: 1
+        description: ''
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: ''
+      - name: vehicle_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+        description: ''
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          example: upcoming
+          enum:
+          - upcoming
+          - due_soon
+          - due_today
+          - overdue
+        description: ''
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Filter status berdasarkan tanggal WIB dan remind_before_days; last_service_date maksimal hari ini, vehicle_id
+        harus milik akun (422 jika tidak valid).
+    post:
+      tags:
+      - 07 - Service Reminder
+      summary: '[IMPLEMENTED LOCAL] Create ServiceReminder'
+      operationId: post_service_reminders
+      x-implementation-status: implemented-local
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/ServiceReminder'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  vehicle_id: 1
+                  service_type: Ganti oli
+                  last_service_date: '2026-12-22'
+                  interval_months: 3
+                  notes: Catatan contoh
+                  next_service_date: '2027-03-22'
+                  days_remaining: 90
+                  status: upcoming
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceReminderRequest'
+            example:
+              vehicle_id: 1
+              service_type: Ganti oli
+              last_service_date: '2026-12-22'
+              interval_months: 3
+              notes: Catatan contoh
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Filter status berdasarkan tanggal WIB dan remind_before_days; last_service_date maksimal hari ini, vehicle_id
+        harus milik akun (422 jika tidak valid).
+  /service-reminders/{id}:
+    get:
+      tags:
+      - 07 - Service Reminder
+      summary: '[IMPLEMENTED LOCAL] Get ServiceReminder'
+      operationId: get_service_reminders_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/ServiceReminder'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  vehicle_id: 1
+                  service_type: Ganti oli
+                  last_service_date: '2026-12-22'
+                  interval_months: 3
+                  notes: Catatan contoh
+                  next_service_date: '2027-03-22'
+                  days_remaining: 90
+                  status: upcoming
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Pengingat dengan riwayat tidak boleh dipindah kendaraan, dihapus atau diberi tanggal terakhir sebelum riwayat
+        terbaru; field notes opsional dipertahankan jika tidak dikirim.
+    put:
+      tags:
+      - 07 - Service Reminder
+      summary: '[IMPLEMENTED LOCAL] Update ServiceReminder'
+      operationId: put_service_reminders_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/ServiceReminder'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  vehicle_id: 1
+                  service_type: Ganti oli
+                  last_service_date: '2026-12-22'
+                  interval_months: 3
+                  notes: Catatan contoh
+                  next_service_date: '2027-03-22'
+                  days_remaining: 90
+                  status: upcoming
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceReminderRequest'
+            example:
+              vehicle_id: 1
+              service_type: Ganti oli
+              last_service_date: '2026-12-22'
+              interval_months: 3
+              notes: Catatan contoh
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Pengingat dengan riwayat tidak boleh dipindah kendaraan, dihapus atau diberi tanggal terakhir sebelum riwayat
+        terbaru; field notes opsional dipertahankan jika tidak dikirim.
+    delete:
+      tags:
+      - 07 - Service Reminder
+      summary: '[IMPLEMENTED LOCAL] Delete ServiceReminder'
+      operationId: delete_service_reminders_id
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    type: object
+                    nullable: true
+                    example: null
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data: null
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Pengingat dengan riwayat tidak boleh dipindah kendaraan, dihapus atau diberi tanggal terakhir sebelum riwayat
+        terbaru; field notes opsional dipertahankan jika tidak dikirim.
+  /service-reminders/{id}/complete:
+    post:
+      tags:
+      - 07 - Service Reminder
+      summary: '[IMPLEMENTED LOCAL] Complete Service'
+      operationId: post_service_reminders_id_complete
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/ServiceReminder'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  id: 1
+                  vehicle_id: 1
+                  service_type: Ganti oli
+                  last_service_date: '2026-12-22'
+                  interval_months: 3
+                  notes: Catatan contoh
+                  next_service_date: '2027-03-22'
+                  days_remaining: 90
+                  status: upcoming
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceCompleteRequest'
+            example:
+              service_date: '2026-12-22'
+              notes: Catatan contoh
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        Tanggal sama boleh untuk complete pertama, duplicate complete tanggal sama ditolak 422; tidak lebih awal
+        dari last_service_date dan tidak melewati hari ini.
+  /service-reminders/{id}/history:
+    get:
+      tags:
+      - 07 - Service Reminder
+      summary: '[IMPLEMENTED LOCAL] Service History'
+      operationId: get_service_reminders_id_history
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Data berhasil diambil
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ServiceRecord'
+                  meta:
+                    $ref: '#/components/schemas/Pagination'
+                required:
+                - success
+                - message
+                - data
+                - meta
+              example:
+                success: true
+                message: Data berhasil diambil
+                data:
+                - id: 1
+                  service_reminder_id: 1
+                  vehicle_id: 1
+                  service_date: '2026-12-22'
+                  notes: Catatan contoh
+                meta:
+                  current_page: 1
+                  per_page: 20
+                  total: 1
+                  last_page: 1
+                  from: 1
+                  to: 1
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Not found
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 1
+          minimum: 1
+          default: 1
+        description: ''
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          example: 20
+          minimum: 1
+          maximum: 100
+          default: 20
+        description: ''
+      x-api-scope: v1
+      description: 'Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama. '
+  /reports:
+    get:
+      tags:
+      - 08 - Financial Report
+      summary: '[IMPLEMENTED LOCAL] Financial Report'
+      operationId: get_reports
+      x-implementation-status: implemented-local
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Berhasil
+                  data:
+                    $ref: '#/components/schemas/Report'
+                required:
+                - success
+                - message
+                - data
+              example:
+                success: true
+                message: Berhasil
+                data:
+                  period: daily
+                  start_date: '2026-12-22'
+                  end_date: '2026-12-22'
+                  total_order_income: '150000.00'
+                  total_tip: '15000.00'
+                  total_income: '165000.00'
+                  total_expense: '35000.00'
+                  net_income: '130000.00'
+                  series:
+                  - date: '2026-12-22'
+                    total_income: '165000.00'
+                    total_expense: '35000.00'
+                    net_income: '130000.00'
+        '401':
+          description: Unauthenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Unauthenticated
+                data: null
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Forbidden
+                data: null
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                success: false
+                message: Validasi gagal
+                data: null
+                errors:
+                  email:
+                  - Email wajib diisi.
+        '429':
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Too many requests
+                data: null
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                success: false
+                message: Server error
+                data: null
+      parameters:
+      - name: period
+        in: query
+        required: true
+        schema:
+          type: string
+          example: daily
+          enum:
+          - daily
+          - weekly
+          - monthly
+          - custom
+        description: ''
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description: Tanggal acuan daily, weekly, monthly
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description: ''
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description: ''
+      x-api-scope: v1
+      description: Diimplementasikan dan diuji secara lokal. Contoh response sintetis; cakupan production terbatas pada smoke testing modul utama.
+        daily/weekly/monthly menggunakan date (default hari ini WIB); custom menggunakan start_date/end_date, rentang
+        maksimal 366 hari inklusif (422 jika melebihi; keputusan sementara).
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Laravel Sanctum personal access token, bukan JWT. Token berlaku 30 hari; logout mencabut token
+        aktif, perubahan password mencabut semua token. Tidak ada refresh token v1.
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+          minimum: 1
+        name:
+          type: string
+          example: Samshi
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          example: driver@example.com
+          format: email
+          maxLength: 255
+      required:
+      - id
+      - name
+      - email
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          example: driver@example.com
+          format: email
+          maxLength: 255
+        password:
+          type: string
+          example: EXAMPLE_PASSWORD_ONLY
+          minLength: 1
+          maxLength: 72
+          format: password
+          description: Maksimum 72 byte untuk password yang divalidasi; batas karakter OpenAPI bukan ukuran byte.
+        device_name:
+          type: string
+          example: RIDEON Android
+          maxLength: 100
+          nullable: true
+      required:
+      - email
+      - password
+    RegisterRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Samshi
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          example: driver@example.com
+          format: email
+          maxLength: 255
+        password:
+          type: string
+          example: EXAMPLE_PASSWORD_ONLY
+          minLength: 8
+          maxLength: 72
+          format: password
+          description: Maksimum 72 byte untuk password yang divalidasi; batas karakter OpenAPI bukan ukuran byte.
+        password_confirmation:
+          type: string
+          example: EXAMPLE_PASSWORD_ONLY
+          minLength: 8
+          maxLength: 72
+          format: password
+          description: Maksimum 72 byte untuk password yang divalidasi; batas karakter OpenAPI bukan ukuran byte.
+        device_name:
+          type: string
+          example: RIDEON Android
+          maxLength: 100
+          nullable: true
+      required:
+      - name
+      - email
+      - password
+      - password_confirmation
+    AuthData:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        token:
+          type: string
+          example: PLACEHOLDER_NOT_A_REAL_TOKEN
+        token_type:
+          type: string
+          example: Bearer
+          enum:
+          - Bearer
+        expires_at:
+          type: string
+          example: '2027-01-21T21:00:00+07:00'
+          format: date-time
+          nullable: true
+      required:
+      - user
+      - token
+      - token_type
+      - expires_at
+    ProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Samshi
+          minLength: 1
+          maxLength: 100
+      required:
+      - name
+    PasswordRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          example: EXAMPLE_PASSWORD_ONLY
+          minLength: 1
+          maxLength: 72
+          format: password
+          description: Maksimum 72 byte untuk password yang divalidasi; batas karakter OpenAPI bukan ukuran byte.
+        password:
+          type: string
+          example: EXAMPLE_PASSWORD_ONLY
+          minLength: 8
+          maxLength: 72
+          format: password
+          description: Maksimum 72 byte untuk password yang divalidasi; batas karakter OpenAPI bukan ukuran byte.
+        password_confirmation:
+          type: string
+          example: EXAMPLE_PASSWORD_ONLY
+          minLength: 8
+          maxLength: 72
+          format: password
+          description: Maksimum 72 byte untuk password yang divalidasi; batas karakter OpenAPI bukan ukuran byte.
+      required:
+      - current_password
+      - password
+      - password_confirmation
+    NotificationSettings:
+      type: object
+      properties:
+        service_reminder_enabled:
+          type: boolean
+          example: true
+        remind_before_days:
+          type: integer
+          example: 7
+          minimum: 0
+          maximum: 30
+      required:
+      - service_reminder_enabled
+      - remind_before_days
+    IncomeRequest:
+      type: object
+      properties:
+        platform:
+          type: string
+          example: shopeefood
+          enum:
+          - gojek
+          - grab
+          - shopeefood
+          - maxim
+          - other
+        order_amount:
+          type: string
+          example: '150000.00'
+          pattern: ^(?!0+\.00$)\d{1,13}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        tip_amount:
+          type: string
+          example: '15000.00'
+          pattern: ^\d{1,13}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        income_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description:
+          type: string
+          example: Catatan contoh
+          maxLength: 1000
+          nullable: true
+      required:
+      - platform
+      - order_amount
+      - income_date
+    Income:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+          minimum: 1
+        platform:
+          type: string
+          example: shopeefood
+          enum:
+          - gojek
+          - grab
+          - shopeefood
+          - maxim
+          - other
+        order_amount:
+          type: string
+          example: '150000.00'
+          pattern: ^\d{1,13}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        tip_amount:
+          type: string
+          example: '15000.00'
+          pattern: ^\d{1,13}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        income_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description:
+          type: string
+          example: Catatan contoh
+          maxLength: 1000
+          nullable: true
+        total_amount:
+          type: string
+          example: '165000.00'
+          pattern: ^\d{1,14}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+      required:
+      - id
+      - platform
+      - order_amount
+      - tip_amount
+      - income_date
+      - description
+      - total_amount
+    ExpenseCategory:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+          minimum: 1
+        name:
+          type: string
+          example: Bensin
+        slug:
+          type: string
+          example: fuel
+      required:
+      - id
+      - name
+      - slug
+    ExpenseRequest:
+      type: object
+      properties:
+        category_id:
+          type: integer
+          example: 1
+          minimum: 1
+        amount:
+          type: string
+          example: '35000.00'
+          pattern: ^(?!0+\.00$)\d{1,13}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        expense_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description:
+          type: string
+          example: Catatan contoh
+          maxLength: 1000
+          nullable: true
+      required:
+      - category_id
+      - amount
+      - expense_date
+    Expense:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+          minimum: 1
+        category_id:
+          type: integer
+          example: 1
+          minimum: 1
+        amount:
+          type: string
+          example: '35000.00'
+          pattern: ^\d{1,13}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        expense_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        description:
+          type: string
+          example: Catatan contoh
+          maxLength: 1000
+          nullable: true
+        category:
+          $ref: '#/components/schemas/ExpenseCategory'
+      required:
+      - id
+      - category_id
+      - amount
+      - expense_date
+      - description
+      - category
+    VehicleRequest:
+      type: object
+      properties:
+        brand:
+          type: string
+          example: Honda
+          maxLength: 100
+        model:
+          type: string
+          example: Beat
+          maxLength: 100
+        plate_number:
+          type: string
+          example: D 0000 XX
+          maxLength: 20
+        production_year:
+          type: integer
+          example: 2023
+          minimum: 1900
+          nullable: true
+          description: Minimum 1900, maksimum tahun berjalan WIB.
+      required:
+      - brand
+      - model
+      - plate_number
+    Vehicle:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+          minimum: 1
+        brand:
+          type: string
+          example: Honda
+          maxLength: 100
+        model:
+          type: string
+          example: Beat
+          maxLength: 100
+        plate_number:
+          type: string
+          example: D 0000 XX
+          maxLength: 20
+        production_year:
+          type: integer
+          example: 2023
+          minimum: 1900
+          nullable: true
+      required:
+      - id
+      - brand
+      - model
+      - plate_number
+      - production_year
+    ServiceReminderRequest:
+      type: object
+      properties:
+        vehicle_id:
+          type: integer
+          example: 1
+          minimum: 1
+        service_type:
+          type: string
+          example: Ganti oli
+          maxLength: 100
+        last_service_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+          description: Tidak boleh lebih dari hari ini WIB.
+        interval_months:
+          type: integer
+          example: 3
+          minimum: 1
+          maximum: 60
+        notes:
+          type: string
+          example: Catatan contoh
+          maxLength: 1000
+          nullable: true
+      required:
+      - vehicle_id
+      - service_type
+      - last_service_date
+      - interval_months
+    ServiceReminder:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+          minimum: 1
+        vehicle_id:
+          type: integer
+          example: 1
+          minimum: 1
+        service_type:
+          type: string
+          example: Ganti oli
+          maxLength: 100
+        last_service_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        interval_months:
+          type: integer
+          example: 3
+          minimum: 1
+          maximum: 60
+        notes:
+          type: string
+          example: Catatan contoh
+          maxLength: 1000
+          nullable: true
+        next_service_date:
+          type: string
+          example: '2027-03-22'
+          format: date
+        days_remaining:
+          type: integer
+          example: 90
+        status:
+          type: string
+          example: upcoming
+          enum:
+          - upcoming
+          - due_soon
+          - due_today
+          - overdue
+      required:
+      - id
+      - vehicle_id
+      - service_type
+      - last_service_date
+      - interval_months
+      - notes
+      - next_service_date
+      - days_remaining
+      - status
+    ServiceCompleteRequest:
+      type: object
+      properties:
+        service_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+          description: Tidak lebih awal dari last_service_date, tidak melebihi hari ini WIB, dan tidak duplikat
+            pada pengingat yang sama.
+        notes:
+          type: string
+          example: Catatan contoh
+          maxLength: 1000
+          nullable: true
+      required:
+      - service_date
+    ServiceRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+          minimum: 1
+        service_reminder_id:
+          type: integer
+          example: 1
+          minimum: 1
+        vehicle_id:
+          type: integer
+          example: 1
+          minimum: 1
+        service_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        notes:
+          type: string
+          example: Catatan contoh
+          maxLength: 1000
+          nullable: true
+      required:
+      - id
+      - service_reminder_id
+      - vehicle_id
+      - service_date
+      - notes
+    ReportPoint:
+      type: object
+      properties:
+        date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        total_income:
+          type: string
+          example: '165000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        total_expense:
+          type: string
+          example: '35000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        net_income:
+          type: string
+          example: '130000.00'
+          pattern: ^-?\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+      required:
+      - date
+      - total_income
+      - total_expense
+      - net_income
+    Report:
+      type: object
+      properties:
+        period:
+          type: string
+          example: daily
+          enum:
+          - daily
+          - weekly
+          - monthly
+          - custom
+        start_date:
+          type: string
+          example: '2026-12-01'
+          format: date
+        end_date:
+          type: string
+          example: '2026-12-31'
+          format: date
+        total_order_income:
+          type: string
+          example: '4500000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        total_tip:
+          type: string
+          example: '350000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        total_income:
+          type: string
+          example: '4850000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        total_expense:
+          type: string
+          example: '1250000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        net_income:
+          type: string
+          example: '3600000.00'
+          pattern: ^-?\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportPoint'
+      required:
+      - period
+      - start_date
+      - end_date
+      - total_order_income
+      - total_tip
+      - total_income
+      - total_expense
+      - net_income
+      - series
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+          minimum: 1
+        type:
+          type: string
+          example: income
+          enum:
+          - income
+          - expense
+        date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        amount:
+          type: string
+          example: '165000.00'
+          pattern: ^\d{1,14}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        description:
+          type: string
+          example: Catatan contoh
+          maxLength: 1000
+          nullable: true
+      required:
+      - id
+      - type
+      - date
+      - amount
+      - description
+    Dashboard:
+      type: object
+      properties:
+        start_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        end_date:
+          type: string
+          example: '2026-12-22'
+          format: date
+        total_order_income:
+          type: string
+          example: '4500000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        total_tip:
+          type: string
+          example: '350000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        total_income:
+          type: string
+          example: '4850000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        total_expense:
+          type: string
+          example: '1250000.00'
+          pattern: ^\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        net_income:
+          type: string
+          example: '3600000.00'
+          pattern: ^-?\d{1,30}\.\d{2}$
+          description: Nominal IDR, string desimal 2 digit; tanpa floating point.
+        weekly_series:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportPoint'
+        recent_transactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+        next_service:
+          oneOf:
+          - $ref: '#/components/schemas/ServiceReminder'
+          - type: object
+            nullable: true
+            enum:
+            - null
+          example: null
+      required:
+      - start_date
+      - end_date
+      - total_order_income
+      - total_tip
+      - total_income
+      - total_expense
+      - net_income
+      - weekly_series
+      - recent_transactions
+      - next_service
+    Pagination:
+      type: object
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 42
+          minimum: 0
+        last_page:
+          type: integer
+          example: 3
+        from:
+          type: integer
+          example: 1
+          nullable: true
+        to:
+          type: integer
+          example: 20
+          nullable: true
+      required:
+      - current_page
+      - per_page
+      - total
+      - last_page
+      - from
+      - to
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+          enum:
+          - false
+        message:
+          type: string
+          example: Data tidak ditemukan
+        data:
+          type: object
+          nullable: true
+          example: null
+          enum:
+          - null
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              example: Email wajib diisi.
+          example:
+            email:
+            - Email wajib diisi.
+      required:
+      - success
+      - message
+      - data
+    ValidationError:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+          enum:
+          - false
+        message:
+          type: string
+          example: Validasi gagal
+        data:
+          type: object
+          nullable: true
+          example: null
+          enum:
+          - null
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              example: Email wajib diisi.
+          example:
+            email:
+            - Email wajib diisi.
+      required:
+      - success
+      - message
+      - data
+      - errors
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+          enum:
+          - ok
+        version:
+          type: string
+          example: v1
+          enum:
+          - v1
+      required:
+      - status
+      - version
+      additionalProperties: false
+    Test:
+      type: object
+      properties:
+        message:
+          type: string
+          example: RIDEON API v1 is running
+        version:
+          type: string
+          example: v1
+          enum:
+          - v1
+      required:
+      - message
+      - version
+      additionalProperties: false
+x-implementation-counts:
+  v1-operations: 35
+  v1-implemented-local: 35
+  v1-draft: 0
+  outside-v1-operations: 1
+x-production-status: online-smoke-tested
+x-architecture-baseline:
+  regression-tests-passed: 32
+  regression-tests-total: 32
+  health-postman-passed: 9
+  health-automated-passed: 6
+x-cors-local:
+  paths:
+  - api/*
+  allowed-origins:
+  - http://localhost:3000
+  - http://127.0.0.1:3000
+  allowed-methods:
+  - GET
+  - HEAD
+  - POST
+  - PUT
+  - PATCH
+  - DELETE
+  - OPTIONS
+  allowed-headers:
+  - Accept
+  - Authorization
+  - Content-Type
+  exposed-headers:
+  - Retry-After
+  - X-RateLimit-Limit
+  - X-RateLimit-Remaining
+  - X-RateLimit-Reset
+  max-age: 600
+  supports-credentials: false
+  allowed-origin-patterns: []
+  environment-variable: CORS_ALLOWED_ORIGINS
+  description: Whitelist lokal. Origin yang ditolak tidak memperoleh Access-Control-Allow-Origin; status HTTP tidak
+    harus 403. Origin web production masih menunggu verifikasi integrasi.
+x-functional-baseline:
+  automated-tests-passed: 75
+  assertions: 534
+  mysql-runtime-passed: 16
+  php-syntax-passed: 87
+  rollback: pass
+
+x-production-smoke:
+  hosting: Railway
+  php-version: '8.3.38'
+  tests-passed: 20
+  tests-total: 20
+  failures: 0
+  frontend-integration: pending
+  all-operations-production-tested: false
+  primary-vehicle: pending-joint-approval

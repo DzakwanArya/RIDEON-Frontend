@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/routes/app_routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../onboarding/services/onboarding_service.dart';
 
 class SplashPage extends StatefulWidget {
@@ -17,11 +20,13 @@ class _SplashPageState extends State<SplashPage>
   late final Animation<double> _fadeAnimation;
   late final Animation<double> _scaleAnimation;
 
+  bool _started = false;
+  String? _errorMessage;
+
   @override
   void initState() {
     super.initState();
 
-    // Mengatur animasi logo aplikasi.
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -46,23 +51,50 @@ class _SplashPageState extends State<SplashPage>
     _initializeApp();
   }
 
-  // Menentukan halaman awal berdasarkan status onboarding.
+  // Pulihkan sesi sebelum menentukan halaman tujuan.
   Future<void> _initializeApp() async {
-    await Future<void>.delayed(
-      const Duration(milliseconds: 1800),
-    );
-
-    bool completed = false;
+    if (_started) return;
+    _started = true;
 
     try {
-      completed = await OnboardingService.isCompleted();
+      final auth = context.read<AuthProvider>();
+
+      await Future.wait<void>([
+        auth.initialize(),
+        Future<void>.delayed(const Duration(milliseconds: 1800)),
+      ]);
+
+      if (!mounted) return;
+
+      if (auth.isAuthenticated) {
+        context.goNamed(AppRoutes.dashboardName);
+        return;
+      }
+
+      bool onboardingCompleted = false;
+
+      try {
+        onboardingCompleted = await OnboardingService.isCompleted();
+      } catch (_) {
+        onboardingCompleted = false;
+      }
+
+      if (!mounted) return;
+
+      context.goNamed(
+        onboardingCompleted
+            ? AppRoutes.loginName
+            : AppRoutes.onboardingName,
+      );
     } catch (_) {
-      completed = false;
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage =
+            'Belum bisa memeriksa sesi. Periksa koneksi lalu coba lagi.';
+        _started = false;
+      });
     }
-
-    if (!mounted) return;
-
-    context.go(completed ? '/login' : '/onboarding');
   }
 
   @override
@@ -94,8 +126,6 @@ class _SplashPageState extends State<SplashPage>
                     child: Column(
                       children: [
                         const Spacer(),
-
-                        // Branding utama RIDEON.
                         FadeTransition(
                           opacity: _fadeAnimation,
                           child: ScaleTransition(
@@ -107,12 +137,12 @@ class _SplashPageState extends State<SplashPage>
                                   height: 108,
                                   decoration: BoxDecoration(
                                     color: AppColors.primary,
-                                    borderRadius:
-                                        BorderRadius.circular(32),
+                                    borderRadius: BorderRadius.circular(32),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: AppColors.primary
-                                            .withValues(alpha: 0.25),
+                                        color: AppColors.primary.withValues(
+                                          alpha: 0.25,
+                                        ),
                                         blurRadius: 35,
                                         offset: const Offset(0, 12),
                                       ),
@@ -127,8 +157,7 @@ class _SplashPageState extends State<SplashPage>
                                 const SizedBox(height: 28),
                                 Text(
                                   'RIDEON',
-                                  style: theme.textTheme.displaySmall
-                                      ?.copyWith(
+                                  style: theme.textTheme.displaySmall?.copyWith(
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 3,
                                     color: isDark
@@ -140,8 +169,7 @@ class _SplashPageState extends State<SplashPage>
                                 Text(
                                   'Ride Smart, Earn More.',
                                   textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodyLarge
-                                      ?.copyWith(
+                                  style: theme.textTheme.bodyLarge?.copyWith(
                                     color: isDark
                                         ? AppColors.primaryLight
                                         : AppColors.primaryDark,
@@ -152,27 +180,38 @@ class _SplashPageState extends State<SplashPage>
                             ),
                           ),
                         ),
-
                         const Spacer(),
-
-                        // Indikator proses inisialisasi.
-                        SizedBox(
-                          width: 96,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20),
-                            child: const LinearProgressIndicator(
-                              minHeight: 4,
-                              color: AppColors.primary,
+                        if (_errorMessage == null)
+                          const SizedBox(
+                            width: 96,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(20),
+                              ),
+                              child: LinearProgressIndicator(
+                                minHeight: 4,
+                                color: AppColors.primary,
+                              ),
                             ),
+                          )
+                        else ...[
+                          Text(
+                            _errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall,
                           ),
-                        ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: _initializeApp,
+                            child: const Text('Coba lagi'),
+                          ),
+                        ],
                         const SizedBox(height: 24),
                         Text(
                           'Teman perjalanan produktifmu.',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall,
                         ),
-                        const SizedBox(height: 12),
                       ],
                     ),
                   ),

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/app_text_field.dart';
+
 import '../models/income_model.dart';
 import '../providers/income_provider.dart';
 
@@ -12,11 +13,7 @@ class IncomeFormPage extends StatefulWidget {
   final IncomeProvider provider;
   final IncomeModel? income;
 
-  const IncomeFormPage({
-    super.key,
-    required this.provider,
-    this.income,
-  });
+  const IncomeFormPage({super.key, required this.provider, this.income});
 
   @override
   State<IncomeFormPage> createState() => _IncomeFormPageState();
@@ -29,29 +26,45 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
   final _tipController = TextEditingController();
   final _notesController = TextEditingController();
 
-  static const _platforms = [
-    'GoFood',
-    'GoRide',
-    'GrabFood',
-    'GrabBike',
-    'ShopeeFood',
-    'Maxim',
-    'inDrive',
-    'Lainnya',
-  ];
+  // Menggunakan platform sesuai kontrak backend.
+  static const _platforms = IncomeModel.platforms;
 
-  String _selectedPlatform = 'GoFood';
-  DateTime _selectedDate = DateTime.now();
+  String _selectedPlatform = 'Gojek';
+
+  DateTime _selectedDate = IncomeModel.todayJakarta();
 
   bool _isSaving = false;
 
   bool get _isEditing => widget.income != null;
 
-  int get _amount =>
-      int.tryParse(_amountController.text) ?? 0;
+  // Membatasi input nominal hingga dua digit desimal.
+  static final _moneyPattern = RegExp(r'^\d{0,13}(?:[.,]\d{0,2})?$');
 
-  int get _tip =>
-      int.tryParse(_tipController.text) ?? 0;
+  static final _moneyFormatter = TextInputFormatter.withFunction((
+    oldValue,
+    newValue,
+  ) {
+    return _moneyPattern.hasMatch(newValue.text) ? newValue : oldValue;
+  });
+
+  // Mengubah nominal menjadi satuan perseratus rupiah.
+  static int? _parseMinorUnits(String text) {
+    final match = RegExp(r'^(\d{1,13})(?:[.,](\d{0,2}))?$').firstMatch(text);
+
+    if (match == null) {
+      return null;
+    }
+
+    final whole = int.parse(match.group(1)!);
+
+    final fraction = int.parse((match.group(2) ?? '').padRight(2, '0'));
+
+    return whole * 100 + fraction;
+  }
+
+  int get _amount => _parseMinorUnits(_amountController.text) ?? 0;
+
+  int get _tip => _parseMinorUnits(_tipController.text) ?? 0;
 
   int get _total => _amount + _tip;
 
@@ -59,7 +72,7 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
   void initState() {
     super.initState();
 
-    // Mengisi data ketika membuka mode edit.
+    // Mengisi data pada mode edit.
     final income = widget.income;
 
     if (income != null) {
@@ -69,26 +82,30 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
 
       _selectedDate = income.date;
 
-      _amountController.text = income.amount.toString();
-      _tipController.text = income.tip.toString();
+      _amountController.text = income.orderMoney.toJson();
+
+      _tipController.text = income.tipMoney.toJson();
+
       _notesController.text = income.notes;
     }
   }
 
+  // Mengubah nominal menjadi format rupiah.
   String _currency(int amount) {
     return NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp',
-      decimalDigits: 0,
-    ).format(amount);
+      decimalDigits: amount % 100 == 0 ? 0 : 2,
+    ).format(IncomeModel.rupiahFromMinorUnits(amount));
   }
 
   // Memilih tanggal transaksi.
   Future<void> _pickDate() async {
-    final now = DateTime.now();
+    final now = IncomeModel.todayJakarta();
 
     final date = await showDatePicker(
       context: context,
+      useRootNavigator: false,
       initialDate: _selectedDate,
       firstDate: DateTime(2000),
       lastDate: DateTime(now.year, now.month, now.day),
@@ -101,13 +118,13 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
     }
   }
 
-  // Memvalidasi nominal pendapatan.
+  // Memvalidasi pendapatan order.
   String? _validateAmount(String? value) {
     if (value == null || value.isEmpty) {
       return 'Pendapatan wajib diisi.';
     }
 
-    final amount = int.tryParse(value);
+    final amount = _parseMinorUnits(value);
 
     if (amount == null || amount <= 0) {
       return 'Pendapatan harus lebih dari Rp0.';
@@ -116,13 +133,13 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
     return null;
   }
 
-  // Memvalidasi nominal tip.
+  // Memvalidasi nominal tip customer.
   String? _validateTip(String? value) {
     if (value == null || value.isEmpty) {
       return null;
     }
 
-    final tip = int.tryParse(value);
+    final tip = _parseMinorUnits(value);
 
     if (tip == null || tip < 0) {
       return 'Nominal tip tidak valid.';
@@ -131,9 +148,21 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
     return null;
   }
 
-  // Menyimpan transaksi baru atau perubahan.
+  // Mengirim transaksi ke backend.
   Future<void> _save() async {
     if (_isSaving) return;
+
+    if (!widget.provider.canEdit) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.provider.error ?? 'Transaksi belum dapat diproses.',
+          ),
+        ),
+      );
+
+      return;
+    }
 
     FocusScope.of(context).unfocus();
 
@@ -145,12 +174,12 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
       _isSaving = true;
     });
 
-    final income = IncomeModel(
-      id: widget.income?.id ??
-          DateTime.now().microsecondsSinceEpoch.toString(),
+    final income = IncomeModel.fromMinorUnits(
+      id: widget.income?.id ?? '',
       platform: _selectedPlatform,
-      amount: _amount,
-      tip: _tip,
+      amountMinorUnits: _amount,
+      tipMinorUnits: _tip,
+      totalMinorUnits: _total,
       date: _selectedDate,
       notes: _notesController.text.trim(),
     );
@@ -170,11 +199,15 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
       return;
     }
 
+    // Memeriksa transaksi dengan hasil tidak pasti.
+    if (widget.provider.requiresReview) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          widget.provider.error ?? 'Gagal menyimpan transaksi.',
-        ),
+        content: Text(widget.provider.error ?? 'Gagal menyimpan transaksi.'),
       ),
     );
   }
@@ -196,22 +229,15 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
       canPop: !_isSaving,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            _isEditing
-                ? 'Edit Pendapatan'
-                : 'Tambah Pendapatan',
-          ),
+          title: Text(_isEditing ? 'Edit Pendapatan' : 'Tambah Pendapatan'),
         ),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 600,
-              ),
+              constraints: const BoxConstraints(maxWidth: 600),
               child: Form(
                 key: _formKey,
-                autovalidateMode:
-                    AutovalidateMode.onUserInteraction,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 child: ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
@@ -219,12 +245,12 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
                       _isEditing
                           ? 'Perbarui pendapatanmu.'
                           : 'Catat hasil perjalananmu.',
-                      style: theme.textTheme.headlineSmall
-                          ?.copyWith(
+                      style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 8),
+
                     Text(
                       'Pisahkan penghasilan order dan tip '
                       'agar laporan lebih akurat.',
@@ -238,9 +264,7 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Platform',
-                        prefixIcon: Icon(
-                          Icons.two_wheeler_rounded,
-                        ),
+                        prefixIcon: Icon(Icons.two_wheeler_rounded),
                       ),
                       items: _platforms.map((platform) {
                         return DropdownMenuItem(
@@ -260,26 +284,27 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
                     ),
                     const SizedBox(height: 20),
 
-                    // Nominal pendapatan order.
+                    // Input pendapatan order.
                     AppTextField(
                       label: 'Pendapatan order',
                       hint: 'Contoh: 50000',
                       prefixText: 'Rp ',
                       controller: _amountController,
                       prefixIcon: Icons.wallet_outlined,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       textInputAction: TextInputAction.next,
                       enabled: !_isSaving,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(12),
-                      ],
+                      inputFormatters: [_moneyFormatter],
                       validator: _validateAmount,
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) {
+                        setState(() {});
+                      },
                     ),
                     const SizedBox(height: 20),
 
-                    // Tip customer bersifat opsional.
+                    // Input tip customer.
                     AppTextField(
                       label: 'Tip customer',
                       hint: 'Contoh: 5000',
@@ -287,41 +312,40 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
                       helperText: 'Kosongkan jika tidak ada tip.',
                       controller: _tipController,
                       prefixIcon: Icons.volunteer_activism_outlined,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       textInputAction: TextInputAction.next,
                       enabled: !_isSaving,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(12),
-                      ],
+                      inputFormatters: [_moneyFormatter],
                       validator: _validateTip,
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (_) {
+                        setState(() {});
+                      },
                     ),
                     const SizedBox(height: 20),
 
-                    // Tanggal pendapatan.
+                    // Tanggal transaksi.
                     Text(
                       'Tanggal transaksi',
                       style: theme.textTheme.titleSmall,
                     ),
                     const SizedBox(height: 8),
+
                     AppCard(
                       onTap: _isSaving ? null : _pickDate,
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.calendar_today_outlined,
-                          ),
+                          const Icon(Icons.calendar_today_outlined),
                           const SizedBox(width: 12),
+
                           Expanded(
                             child: Text(
-                              DateFormat('dd/MM/yyyy')
-                                  .format(_selectedDate),
+                              DateFormat('dd/MM/yyyy').format(_selectedDate),
                             ),
                           ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                          ),
+
+                          const Icon(Icons.chevron_right_rounded),
                         ],
                       ),
                     ),
@@ -333,38 +357,32 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
                       hint: 'Tambahkan catatan pendapatan',
                       controller: _notesController,
                       maxLines: 3,
-                      maxLength: 200,
+                      maxLength: 1000,
                       enabled: !_isSaving,
                     ),
                     const SizedBox(height: 24),
 
-                    // Total pemasukan otomatis.
+                    // Ringkasan total pemasukan.
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [
-                            Color(0xFF14532D),
-                            Color(0xFF166534),
-                          ],
+                          colors: [Color(0xFF14532D), Color(0xFF166534)],
                         ),
                         borderRadius: BorderRadius.circular(24),
                       ),
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
                             'Total pemasukan',
-                            style: TextStyle(
-                              color: Color(0xFFBBF7D0),
-                            ),
+                            style: TextStyle(color: Color(0xFFBBF7D0)),
                           ),
                           const SizedBox(height: 10),
+
                           Text(
                             _currency(_total),
-                            style: theme.textTheme.headlineMedium
-                                ?.copyWith(
+                            style: theme.textTheme.headlineMedium?.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.w800,
                             ),
@@ -374,6 +392,7 @@ class _IncomeFormPageState extends State<IncomeFormPage> {
                     ),
                     const SizedBox(height: 24),
 
+                    // Tombol menyimpan transaksi.
                     AppButton(
                       label: _isEditing
                           ? 'Simpan Perubahan'

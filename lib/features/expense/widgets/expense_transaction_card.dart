@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../shared/widgets/app_card.dart';
+
 import '../models/expense_model.dart';
 
 class ExpenseTransactionCard extends StatelessWidget {
   final ExpenseModel expense;
+
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -16,37 +18,67 @@ class ExpenseTransactionCard extends StatelessWidget {
     this.onDelete,
   });
 
-  // Format nominal rupiah.
-  static String currency(int amount) {
+  // Menampilkan nominal dengan presisi desimal.
+  static String currency(num amount) {
     return NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp',
-      decimalDigits: 0,
+      decimalDigits: amount % 1 == 0 ? 0 : 2,
     ).format(amount);
   }
 
-  // Icon berdasarkan kategori pengeluaran.
-  static IconData categoryIcon(String category) {
-    switch (category) {
-      case 'Bensin':
+  // Menentukan identitas kategori untuk tampilan.
+  static String _categoryKey(
+    String category, {
+    String? slug,
+  }) {
+    if (slug != null && slug.isNotEmpty) {
+      return slug.toLowerCase();
+    }
+
+    // Kompatibilitas nama kategori sebelumnya.
+    return switch (category.toLowerCase().trim()) {
+      'bensin' => 'fuel',
+      'makan' => 'food',
+      'parkir' => 'parking',
+      'service' || 'servis' => 'maintenance',
+      'internet' || 'pulsa & internet' => 'internet',
+      'cuci motor' => 'wash',
+      'cicilan motor' => 'installment',
+      _ => 'other',
+    };
+  }
+
+  // Menentukan icon berdasarkan slug kategori.
+  static IconData categoryIcon(
+    String category, {
+    String? slug,
+  }) {
+    final key = _categoryKey(
+      category,
+      slug: slug,
+    );
+
+    switch (key) {
+      case 'fuel':
         return Icons.local_gas_station_rounded;
 
-      case 'Makan':
+      case 'food':
         return Icons.restaurant_rounded;
 
-      case 'Parkir':
+      case 'parking':
         return Icons.local_parking_rounded;
 
-      case 'Service':
+      case 'maintenance':
         return Icons.build_rounded;
 
-      case 'Pulsa & Internet':
+      case 'internet':
         return Icons.wifi_rounded;
 
-      case 'Cuci Motor':
+      case 'wash':
         return Icons.water_drop_rounded;
 
-      case 'Cicilan Motor':
+      case 'installment':
         return Icons.two_wheeler_rounded;
 
       default:
@@ -54,28 +86,36 @@ class ExpenseTransactionCard extends StatelessWidget {
     }
   }
 
-  // Warna berdasarkan kategori pengeluaran.
-  static Color categoryColor(String category) {
-    switch (category) {
-      case 'Bensin':
+  // Menentukan warna kategori.
+  static Color categoryColor(
+    String category, {
+    String? slug,
+  }) {
+    final key = _categoryKey(
+      category,
+      slug: slug,
+    );
+
+    switch (key) {
+      case 'fuel':
         return const Color(0xFFF59E0B);
 
-      case 'Makan':
+      case 'food':
         return const Color(0xFFA78BFA);
 
-      case 'Parkir':
+      case 'parking':
         return const Color(0xFF14B8A6);
 
-      case 'Service':
+      case 'maintenance':
         return const Color(0xFF3B82F6);
 
-      case 'Pulsa & Internet':
+      case 'internet':
         return const Color(0xFF6366F1);
 
-      case 'Cuci Motor':
+      case 'wash':
         return const Color(0xFF06B6D4);
 
-      case 'Cicilan Motor':
+      case 'installment':
         return const Color(0xFFF43F5E);
 
       default:
@@ -86,9 +126,14 @@ class ExpenseTransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
-    final color = categoryColor(expense.category);
+    final isDark =
+        theme.brightness == Brightness.dark;
+
+    final color = categoryColor(
+      expense.category,
+      slug: expense.categorySlug,
+    );
 
     final expenseColor = isDark
         ? const Color(0xFFC4B5FD)
@@ -98,18 +143,25 @@ class ExpenseTransactionCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       borderRadius: BorderRadius.circular(22),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
         children: [
           // Icon kategori pengeluaran.
           Container(
             width: 50,
             height: 50,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(17),
+              color: color.withValues(
+                alpha: 0.15,
+              ),
+              borderRadius:
+                  BorderRadius.circular(17),
             ),
             child: Icon(
-              categoryIcon(expense.category),
+              categoryIcon(
+                expense.category,
+                slug: expense.categorySlug,
+              ),
               color: isDark
                   ? color
                   : Color.lerp(
@@ -125,7 +177,8 @@ class ExpenseTransactionCard extends StatelessWidget {
           // Informasi transaksi.
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
               children: [
                 Row(
                   crossAxisAlignment:
@@ -134,15 +187,18 @@ class ExpenseTransactionCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         expense.category,
-                        style: theme.textTheme.titleMedium
+                        style: theme
+                            .textTheme.titleMedium
                             ?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                              fontWeight:
+                                  FontWeight.w800,
+                            ),
                       ),
                     ),
 
-                    // Menu transaksi.
-                    if (onEdit != null || onDelete != null)
+                    // Menu edit dan hapus.
+                    if (onEdit != null ||
+                        onDelete != null)
                       PopupMenuButton<String>(
                         padding: EdgeInsets.zero,
                         tooltip: 'Opsi transaksi',
@@ -163,12 +219,15 @@ class ExpenseTransactionCard extends StatelessWidget {
                               value: 'edit',
                               child: Row(
                                 children: [
-                                  Icon(Icons.edit_outlined),
+                                  Icon(
+                                    Icons.edit_outlined,
+                                  ),
                                   SizedBox(width: 12),
                                   Text('Edit'),
                                 ],
                               ),
                             ),
+
                           if (onDelete != null)
                             const PopupMenuItem(
                               value: 'delete',
@@ -196,34 +255,39 @@ class ExpenseTransactionCard extends StatelessWidget {
 
                 // Tanggal transaksi.
                 Text(
-                  DateFormat('dd/MM/yyyy')
-                      .format(expense.date),
+                  DateFormat('dd/MM/yyyy').format(
+                    expense.date,
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
 
+                // Catatan transaksi.
                 if (expense.notes.trim().isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(
                     expense.notes,
                     maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
+                    overflow:
+                        TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
 
                 const SizedBox(height: 12),
 
-                // Nominal pengeluaran.
+                // Nominal pengeluaran dari backend.
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
+                  padding:
+                      const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                   decoration: BoxDecoration(
                     color: expenseColor.withValues(
                       alpha: 0.10,
                     ),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius:
+                        BorderRadius.circular(10),
                   ),
                   child: Text(
                     '-${currency(expense.amount)}',
